@@ -1,5 +1,6 @@
 import { getSupabase } from "../lib/supabase.js";
 import { apiCredentials, getTeleprotoRuntime, makeUserClient } from "../lib/userbot.js";
+import { errorInfo, errorMessage } from "../lib/errors.js";
 
 function checkSetupKey(req) {
   const expected = String(process.env.WEBHOOK_SETUP_KEY || "");
@@ -45,7 +46,7 @@ async function startLogin(req, res) {
       message: result.isCodeViaApp ? "Kode dikirim ke aplikasi Telegram." : "Kode login dikirim oleh Telegram."
     });
   } catch (error) {
-    return res.status(500).json({ ok: false, stage: "login_start", error: error?.errorMessage || error?.message || String(error) });
+    return res.status(500).json({ ok: false, stage: "login_start", error: errorInfo(error) });
   } finally {
     try { if (client) await client.disconnect(); } catch {}
   }
@@ -59,7 +60,7 @@ async function verifyLogin(req, res) {
 
   const supabase = getSupabase();
   const { data: row, error: readError } = await supabase.from("promo_login_sessions").select("*").eq("id", loginId).maybeSingle();
-  if (readError) return res.status(500).json({ ok: false, error: readError.message });
+  if (readError) return res.status(500).json({ ok: false, stage: "login_session_read", error: errorInfo(readError) });
   if (!row) return res.status(404).json({ ok: false, error: "Sesi login tidak ditemukan. Mulai ulang." });
   if (new Date(row.expires_at).getTime() < Date.now()) {
     await supabase.from("promo_login_sessions").delete().eq("id", loginId);
@@ -87,7 +88,7 @@ async function verifyLogin(req, res) {
           }
         );
       } catch (error) {
-        if (String(error?.message || error) === "AUTH_USER_CANCEL" && passwordError) {
+        if (errorMessage(error) === "AUTH_USER_CANCEL" && passwordError) {
           throw passwordError;
         }
         throw error;
@@ -104,7 +105,7 @@ async function verifyLogin(req, res) {
         const className = String(result?.className || result?.constructor?.name || "");
         if (/SignUpRequired/i.test(className)) throw new Error("Nomor ini belum mempunyai akun Telegram aktif.");
       } catch (error) {
-        const msg = error?.errorMessage || error?.message || String(error);
+        const msg = errorMessage(error);
         if (msg === "SESSION_PASSWORD_NEEDED") {
           const { error: updateError } = await supabase.from("promo_login_sessions").update({
             temp_session: client.session.save(),
@@ -134,7 +135,7 @@ async function verifyLogin(req, res) {
       message: "Login berhasil. Copy sessionString ke TELEGRAM_USER_SESSION di Vercel lalu Redeploy."
     });
   } catch (error) {
-    return res.status(400).json({ ok: false, stage: "login_verify", error: error?.errorMessage || error?.message || String(error) });
+    return res.status(400).json({ ok: false, stage: "login_verify", error: errorInfo(error) });
   } finally {
     try { if (client) await client.disconnect(); } catch {}
   }

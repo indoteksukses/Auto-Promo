@@ -1,4 +1,4 @@
-# Telegram Promo User API v2.1
+# Telegram Promo User API v2.2
 
 Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
 
@@ -73,3 +73,8 @@ Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FO
 ## Instalasi
 
 Baca `INSTALL.md` untuk langkah dari nol.
+
+
+## Hotfix v2.2.1 - Vercel ESM / Teleproto
+
+Runtime Telegram sekarang mengimpor `StringSession` langsung dari `teleproto/sessions/index.js`. Jangan menggunakan directory import `teleproto/sessions` pada Vercel/Node ESM. Dependensi `teleproto` dipin ke `1.228.5`, sama dengan project referensi yang telah bekerja. Database v2.2 tidak perlu dimigrasikan ulang untuk hotfix ini.

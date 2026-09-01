@@ -32,3 +32,11 @@ test("telegramRateLimitInfo detects account-wide limits", () => {
   assert.equal(telegramRateLimitInfo(new Error("SLOWMODE_WAIT_10")), null);
   assert.equal(telegramRateLimitInfo(new Error("PEER_FLOOD")).stopAutomation, true);
 });
+
+
+test("userbot runtime uses an explicit sessions entrypoint for Vercel ESM", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../lib/userbot.js", import.meta.url), "utf8");
+  assert.match(source, /import\(\"teleproto\/sessions\/index\.js\"\)/);
+  assert.doesNotMatch(source, /import\(\"teleproto\/sessions\"\)/);
+});

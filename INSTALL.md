@@ -1,4 +1,4 @@
-# Instalasi Telegram Promo User API v2.1 dari Nol / Upgrade
+# Instalasi Telegram Promo User API v2.2 dari Nol / Upgrade
 
 Panduan ini untuk deployment baru menggunakan:
 
@@ -116,12 +116,12 @@ Jika project Supabase Anda masih memakai key legacy, `SUPABASE_SERVICE_ROLE_KEY`
 
 ### Jika sebelumnya muncul error `promo_targets_id_seq does not exist`
 
-Tidak perlu menghapus database atau tabel lama. Versi v2.1 mendeteksi skema `promo_targets` versi v1 yang memakai `chat_id` sebagai primary key, memigrasikan data target ke struktur User API baru, dan tidak lagi mengasumsikan nama sequence tertentu.
+Tidak perlu menghapus database atau tabel lama. Versi v2.2 meng-upgrade `promo_targets` versi v1 yang memakai `chat_id` secara in-place, mempertahankan data lama, dan tidak lagi mengasumsikan nama sequence tertentu.
 
 Caranya:
 
 1. buka **Supabase -> SQL Editor -> New query**;
-2. copy **seluruh** isi `supabase.sql` versi v2.1;
+2. copy **seluruh** isi `supabase.sql` versi v2.2;
 3. klik **Run** sekali;
 4. bila sukses, cek:
 
@@ -134,7 +134,7 @@ where id = 1;
 Nilai `schema_version` harus:
 
 ```text
-2.1.0
+2.2.0
 ```
 
 Data promo dan target lama dipertahankan sejauh struktur lama dapat dimigrasikan.
@@ -301,7 +301,7 @@ Response yang sehat akan berisi:
 ```json
 {
   "ok": true,
-  "schemaVersion": "2.1.0"
+  "schemaVersion": "2.2.0"
 }
 ```
 
@@ -599,8 +599,8 @@ PROMO_SEND_DELAY_MS=1000
 ## Checklist akhir
 
 ```text
-[ ] supabase.sql v2.1 sudah dijalankan
-[ ] promo_settings.schema_version = 2.1.0
+[ ] supabase.sql v2.2 sudah dijalankan
+[ ] promo_settings.schema_version = 2.2.0
 [ ] TELEGRAM_BOT_TOKEN sudah benar
 [ ] TELEGRAM_API_ID sudah benar
 [ ] TELEGRAM_API_HASH sudah benar
@@ -615,3 +615,23 @@ PROMO_SEND_DELAY_MS=1000
 [ ] PROMO_CRON_SECRET pada scheduler benar
 [ ] tombol Start sudah ditekan
 ```
+
+---
+
+## Diagnosis v2.2
+
+Setelah deploy, jalankan berurutan:
+
+```text
+https://DOMAIN/api/setup?action=config&key=WEBHOOK_SETUP_KEY
+https://DOMAIN/api/setup?action=db&key=WEBHOOK_SETUP_KEY
+https://DOMAIN/api/setup?action=runtime&key=WEBHOOK_SETUP_KEY
+https://DOMAIN/api/setup?action=sender&key=WEBHOOK_SETUP_KEY
+```
+
+Mulai v2.2, error Supabase/MTProto dikembalikan sebagai object terstruktur (`message`, `code`, `details`, `hint`) dan tidak lagi berubah menjadi `[object Object]`. Lihat `DIAGNOSE.md` untuk arti hasilnya.
+
+
+## Hotfix v2.2.1 - Vercel ESM / Teleproto
+
+Runtime Telegram sekarang mengimpor `StringSession` langsung dari `teleproto/sessions/index.js`. Jangan menggunakan directory import `teleproto/sessions` pada Vercel/Node ESM. Dependensi `teleproto` dipin ke `1.228.5`, sama dengan project referensi yang telah bekerja. Database v2.2 tidak perlu dimigrasikan ulang untuk hotfix ini.

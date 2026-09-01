@@ -1,4 +1,5 @@
 import { botApi, sendMessage } from "../lib/telegram-bot.js";
+import { errorMessage } from "../lib/errors.js";
 import { handlePromoCommand } from "../lib/promo-commands.js";
 import {
   handlePromoCallback,
@@ -141,7 +142,7 @@ export default async function handler(req, res) {
     try {
       const chatId = req.body?.message?.chat?.id || req.body?.callback_query?.message?.chat?.id;
       if (chatId) {
-        await sendMessage(chatId, `💔 Terjadi error: <code>${esc(error?.message || error)}</code>`);
+        await sendMessage(chatId, `💔 Terjadi error: <code>${esc(errorMessage(error))}</code>`);
       }
     } catch {}
     return res.status(200).json({ ok: true, handledWithError: true });

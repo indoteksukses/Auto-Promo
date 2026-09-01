@@ -1,4 +1,5 @@
 import { runPromoOnce } from "../lib/promo.js";
+import { errorInfo } from "../lib/errors.js";
 
 function authorized(req) {
   const expected = String(process.env.PROMO_CRON_SECRET || process.env.CRON_SECRET || "").trim();
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
     console.error("promo-worker failed:", error);
     return res.status(500).json({
       ok: false,
-      error: error?.message || String(error)
+      error: errorInfo(error)
     });
   }
 }
