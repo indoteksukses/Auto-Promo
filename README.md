@@ -1,3 +1,8 @@
+
+## v2.5 - Scheduler otomatis
+
+Tidak perlu cron-job.org. Setelah `SUPABASE_REPAIR_v2.5.sql` dijalankan sekali, tombol **Start** otomatis memasang Supabase Cron setiap 1 menit. Tombol **🚀 Kirim Sekarang** dapat dipakai untuk tes kirim langsung.
+
 # Telegram Promo User API v2.3
 
 Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
@@ -90,9 +95,9 @@ Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
 
 Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.
 
-## v2.4 - Scheduler mode mudah
+## v2.5 - Scheduler mode mudah
 
-Untuk pengguna yang tidak ingin mengatur custom HTTP header di cron-job.org, worker sekarang dapat memakai `WEBHOOK_SETUP_KEY` langsung di URL.
+Untuk pengguna yang tidak ingin mengatur custom HTTP header di Supabase Cron, worker sekarang dapat memakai `WEBHOOK_SETUP_KEY` langsung di URL.
 
 Tes key tanpa mengirim promo:
 
@@ -102,7 +107,7 @@ https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA&check=1
 
 Jika benar, hasilnya memiliki `"mode":"check"` dan `"auth":true`.
 
-URL cron-job.org yang digunakan setiap 1 menit:
+URL Supabase Cron yang digunakan setiap 1 menit:
 
 ```text
 https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA

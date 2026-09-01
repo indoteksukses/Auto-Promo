@@ -23,5 +23,17 @@ test("supabase schema repairs all settings columns needed by diagnostics", () =>
   for (const column of ["enabled", "interval_seconds", "cursor", "next_run_at", "last_run_at", "run_token", "run_lock_until", "worker_last_seen_at", "worker_last_result", "worker_last_detail", "schema_version", "created_at", "updated_at"]) {
     assert.match(sql, new RegExp(`promo_settings add column if not exists ${column}`, "i"));
   }
-  assert.match(sql, /schema_version = '2\.3\.0'/i);
+  assert.match(sql, /schema_version = '2\.5\.0'/i);
+});
+
+
+test("supabase schema installs internal cron scheduler and pg_net worker trigger", () => {
+  assert.match(sql, /create extension if not exists pg_cron/i);
+  assert.match(sql, /create extension if not exists pg_net/i);
+  assert.match(sql, /create table if not exists public\.promo_scheduler_config/i);
+  assert.match(sql, /create or replace function public\.install_promo_scheduler/i);
+  assert.match(sql, /cron\.schedule\(/i);
+  assert.match(sql, /telegram-promo-worker-every-minute/i);
+  assert.match(sql, /net\.http_get\(/i);
+  assert.match(sql, /create or replace function public\.trigger_promo_worker_now/i);
 });

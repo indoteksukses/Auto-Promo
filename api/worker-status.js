@@ -19,6 +19,7 @@ export default async function handler(req, res) {
       ok: true,
       endpoint: "worker-status",
       automationEnabled: Boolean(s.enabled),
+      schedulerInstalled: status.schedulerInstalled,
       schedulerHealthy: status.schedulerHealthy,
       workerRunning: status.workerRunning,
       workerLastSeenAt: status.workerLastSeenAt,

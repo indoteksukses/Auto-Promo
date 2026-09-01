@@ -23,3 +23,13 @@ test("easy scheduler accepts WEBHOOK_SETUP_KEY and supports non-sending check mo
   assert.match(worker, /req\.query\?\.check/);
   assert.match(worker, /Mode check tidak mengirim promo/);
 });
+
+
+test("start flow can install Supabase scheduler without external cron service", async () => {
+  const promo = await readFile(new URL("../lib/promo.js", import.meta.url), "utf8");
+  const menu = await readFile(new URL("../lib/promo-menu.js", import.meta.url), "utf8");
+  assert.match(promo, /install_promo_scheduler/);
+  assert.match(promo, /await ensurePromoScheduler\(\)/);
+  assert.match(menu, /Kirim Sekarang/);
+  assert.match(menu, /triggerPromoWorkerNow/);
+});

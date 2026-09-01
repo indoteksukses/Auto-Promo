@@ -1,3 +1,4 @@
+import { ensurePromoScheduler, triggerPromoWorkerNow } from "../lib/promo.js";
 import { botApi } from "../lib/telegram-bot.js";
 import { getSupabase, getSupabaseConfigStatus } from "../lib/supabase.js";
 import { connectAuthorizedUser, getTeleprotoRuntime } from "../lib/userbot.js";
@@ -217,6 +218,22 @@ export default async function handler(req, res) {
   if (action === "db") return handleDb(res);
   if (action === "runtime") return handleRuntime(res);
   if (action === "sender") return handleSender(res);
+  if (action === "scheduler") {
+    try {
+      const scheduler = await ensurePromoScheduler();
+      return res.status(200).json({ ok: true, action: "scheduler", scheduler, note: "Scheduler Supabase otomatis sudah terpasang." });
+    } catch (error) {
+      return res.status(500).json({ ok: false, action: "scheduler", error: errorInfo(error) });
+    }
+  }
+  if (action === "send-now") {
+    try {
+      const result = await triggerPromoWorkerNow();
+      return res.status(200).json({ ok: true, action: "send-now", result, note: "Worker dipicu secara asynchronous oleh Supabase." });
+    } catch (error) {
+      return res.status(500).json({ ok: false, action: "send-now", error: errorInfo(error) });
+    }
+  }
 
   try {
     if (action === "webhook") {
@@ -262,7 +279,7 @@ export default async function handler(req, res) {
       ok: true,
       service: "telegram-promo-userapi",
       endpoint: "setup",
-      version: "2.3.0",
+      version: "2.5.0",
       bot: { id: me.id, username: me.username },
       config: configurationStatus(),
       baseUrl: baseUrl() || null,
