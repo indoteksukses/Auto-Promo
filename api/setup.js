@@ -1,4 +1,5 @@
 import { botApi } from "../lib/telegram-bot.js";
+import { getSupabase } from "../lib/supabase.js";
 import { connectAuthorizedUser } from "../lib/userbot.js";
 
 function authorized(req) {
@@ -25,6 +26,31 @@ export default async function handler(req, res) {
 
   try {
     const action = String(req.query?.action || "info").toLowerCase();
+
+    if (action === "db") {
+      const supabase = getSupabase();
+      const [settingsResult, messagesResult, targetsResult, logsResult] = await Promise.all([
+        supabase.from("promo_settings").select("id, schema_version, enabled, interval_seconds, next_run_at, run_lock_until").eq("id", 1).single(),
+        supabase.from("promo_messages").select("id", { count: "exact", head: true }),
+        supabase.from("promo_targets").select("id", { count: "exact", head: true }),
+        supabase.from("promo_run_logs").select("id", { count: "exact", head: true })
+      ]);
+      for (const result of [settingsResult, messagesResult, targetsResult, logsResult]) {
+        if (result.error) throw result.error;
+      }
+      return res.status(200).json({
+        ok: true,
+        action,
+        schemaVersion: settingsResult.data?.schema_version || null,
+        settings: settingsResult.data,
+        counts: {
+          messages: messagesResult.count || 0,
+          targets: targetsResult.count || 0,
+          runLogs: logsResult.count || 0
+        }
+      });
+    }
+
     const me = await botApi("getMe");
 
     if (action === "webhook") {

@@ -24,6 +24,8 @@ async function startLogin(req, res) {
     const loginId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
     const supabase = getSupabase();
+    // Bersihkan login sementara yang sudah kedaluwarsa agar tabel tidak menumpuk.
+    await supabase.from("promo_login_sessions").delete().lt("expires_at", new Date().toISOString());
     const { error } = await supabase.from("promo_login_sessions").insert({
       id: loginId,
       phone,
@@ -72,10 +74,24 @@ async function verifyLogin(req, res) {
 
     if (row.needs_2fa) {
       if (!password) return res.status(200).json({ ok: false, needs2FA: true, message: "Masukkan password Two-Step Verification Telegram." });
-      await client.signInWithPassword(
-        { apiId, apiHash },
-        { password: async () => password, onError: async () => true }
-      );
+      let passwordError = null;
+      try {
+        await client.signInWithPassword(
+          { apiId, apiHash },
+          {
+            password: async () => password,
+            onError: async (error) => {
+              passwordError = error;
+              return true; // hentikan retry otomatis; user dapat mencoba lagi dari halaman setup
+            }
+          }
+        );
+      } catch (error) {
+        if (String(error?.message || error) === "AUTH_USER_CANCEL" && passwordError) {
+          throw passwordError;
+        }
+        throw error;
+      }
     } else {
       if (!code) return res.status(400).json({ ok: false, error: "Kode Telegram belum diisi." });
       try {

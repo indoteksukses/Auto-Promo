@@ -1,10 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/telegram.js": { "maxDuration": 30 },
-    "api/promo-worker.js": { "maxDuration": 60 },
-    "api/setup.js": { "maxDuration": 30 },
-    "api/userbot-auth.js": { "maxDuration": 90 }
+    "api/telegram.js": {
+      "maxDuration": 30
+    },
+    "api/promo-worker.js": {
+      "maxDuration": 300
+    },
+    "api/setup.js": {
+      "maxDuration": 30
+    },
+    "api/userbot-auth.js": {
+      "maxDuration": 90
+    }
   },
   "rewrites": [
     {

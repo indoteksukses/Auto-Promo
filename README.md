@@ -1,4 +1,4 @@
-# Telegram Promo User API v2.0
+# Telegram Promo User API v2.1
 
 Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
 
@@ -8,7 +8,7 @@ Bot dari BotFather hanya dipakai sebagai **panel kontrol** dengan tombol. Pesan 
 
 - Menu Telegram berbasis inline button.
 - List Promo: tambah, lihat, edit, aktif/nonaktif, hapus.
-- List Grup/Channel: tambah, edit label, aktif/nonaktif, hapus.
+- List Grup/Channel: tambah, edit label, edit target `@username/link`, aktif/nonaktif, hapus.
 - Tambah target menggunakan `@username`, `username`, atau `https://t.me/username`.
 - Tidak perlu menjadikan bot panel sebagai admin/member target.
 - Akun Telegram pengirim harus sudah join target dan memang diizinkan mengirim pesan/promosi.
@@ -16,6 +16,9 @@ Bot dari BotFather hanya dipakai sebagai **panel kontrol** dengan tombol. Pesan 
 - Satu interval global untuk seluruh target aktif.
 - Start / Stop dari tombol.
 - Log berhasil/gagal per broadcast di Supabase.
+- SQL upgrade-safe: otomatis migrasi `promo_targets` v1 (`chat_id`) ke format User API baru.
+- Worker lease mencegah dua broadcast berjalan tumpang-tindih.
+- `FLOOD_WAIT` menunda jadwal; `PEER_FLOOD` menghentikan otomatisasi agar akun tidak terus dipaksa mengirim.
 - Error target terakhir ditampilkan pada detail target.
 - Mendukung Telegram 2FA saat membuat session.
 - Cocok dengan Vercel + Supabase.
@@ -65,7 +68,7 @@ Contoh grup promosi publik `@salvatorrei` dapat dimasukkan sebagai target apabil
 - akun tidak dibatasi/dibanned;
 - interval yang digunakan tidak melanggar aturan grup atau slow mode Telegram.
 
-Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FORBIDDEN`, `SLOWMODE_WAIT`, `FLOOD_WAIT`, atau `USER_BANNED_IN_CHANNEL` akan dicatat sebagai gagal.
+Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FORBIDDEN`, `SLOWMODE_WAIT`, `FLOOD_WAIT`, atau `USER_BANNED_IN_CHANNEL` akan dicatat. `FLOOD_WAIT` menunda jadwal berikutnya sesuai waktu tunggu Telegram, sedangkan `PEER_FLOOD` menghentikan Start otomatis sampai owner menyalakannya lagi setelah masalah akun selesai.
 
 ## Instalasi
 

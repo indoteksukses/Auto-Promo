@@ -1,4 +1,4 @@
-# Instalasi Telegram Promo User API v2.0 dari Nol
+# Instalasi Telegram Promo User API v2.1 dari Nol / Upgrade
 
 Panduan ini untuk deployment baru menggunakan:
 
@@ -113,6 +113,31 @@ SUPABASE_SECRET_KEY=sb_secret_xxxxxxxxx
 ```
 
 Jika project Supabase Anda masih memakai key legacy, `SUPABASE_SERVICE_ROLE_KEY` juga didukung sebagai fallback.
+
+### Jika sebelumnya muncul error `promo_targets_id_seq does not exist`
+
+Tidak perlu menghapus database atau tabel lama. Versi v2.1 mendeteksi skema `promo_targets` versi v1 yang memakai `chat_id` sebagai primary key, memigrasikan data target ke struktur User API baru, dan tidak lagi mengasumsikan nama sequence tertentu.
+
+Caranya:
+
+1. buka **Supabase -> SQL Editor -> New query**;
+2. copy **seluruh** isi `supabase.sql` versi v2.1;
+3. klik **Run** sekali;
+4. bila sukses, cek:
+
+```sql
+select id, schema_version, enabled, interval_seconds
+from public.promo_settings
+where id = 1;
+```
+
+Nilai `schema_version` harus:
+
+```text
+2.1.0
+```
+
+Data promo dan target lama dipertahankan sejauh struktur lama dapat dimigrasikan.
 
 ---
 
@@ -265,6 +290,21 @@ https://DOMAIN-ANDA/api/setup?action=sender&key=WEBHOOK_SETUP_KEY_ANDA
 
 Jika session valid, response akan menampilkan akun sender yang terhubung.
 
+Untuk mengecek database setelah deploy:
+
+```text
+https://DOMAIN-ANDA/api/setup?action=db&key=WEBHOOK_SETUP_KEY_ANDA
+```
+
+Response yang sehat akan berisi:
+
+```json
+{
+  "ok": true,
+  "schemaVersion": "2.1.0"
+}
+```
+
 ### Sangat penting
 
 `TELEGRAM_USER_SESSION` adalah kredensial login akun Telegram Anda. Siapa pun yang mendapatkannya berpotensi mengakses session tersebut.
@@ -334,6 +374,8 @@ https://t.me/salvatorrei
 ```
 
 Project akan memakai User API untuk resolve target dan menyimpannya ke Supabase.
+
+Setelah target tersimpan, halaman detail target menyediakan **Edit Nama**, **Edit Target**, **Aktif/Nonaktif**, dan **Hapus**. `Edit Target` dapat dipakai untuk mengganti `@username/link` tanpa menghapus item dari daftar.
 
 Jika target tidak ditemukan atau session sender belum benar, bot akan menampilkan error.
 
@@ -527,7 +569,7 @@ FLOOD_WAIT_x
 
 Artinya antara lain akun belum join, tidak boleh menulis, terkena pembatasan, slow mode, atau Telegram meminta jeda.
 
-Project tidak mencoba mengakali pembatasan tersebut.
+Project tidak mencoba mengakali pembatasan tersebut. Jika Telegram mengembalikan `FLOOD_WAIT_x`, jadwal global ditunda minimal selama waktu tunggu tersebut. Jika Telegram mengembalikan `PEER_FLOOD`, promosi otomatis dihentikan agar akun tidak terus dipaksa mengirim.
 
 ---
 
@@ -557,7 +599,8 @@ PROMO_SEND_DELAY_MS=1000
 ## Checklist akhir
 
 ```text
-[ ] supabase.sql sudah dijalankan
+[ ] supabase.sql v2.1 sudah dijalankan
+[ ] promo_settings.schema_version = 2.1.0
 [ ] TELEGRAM_BOT_TOKEN sudah benar
 [ ] TELEGRAM_API_ID sudah benar
 [ ] TELEGRAM_API_HASH sudah benar
