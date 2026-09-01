@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/telegram.js": {
+      "maxDuration": 30
+    },
+    "api/promo-worker.js": {
+      "maxDuration": 60
+    },
+    "api/setup.js": {
+      "maxDuration": 30
+    }
+  }
+}

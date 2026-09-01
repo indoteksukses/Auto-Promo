@@ -1,0 +1,82 @@
+import { botApi } from "../lib/telegram-bot.js";
+
+function authorized(req) {
+  const expected = String(process.env.WEBHOOK_SETUP_KEY || "").trim();
+  const actual = String(req.query?.key || req.headers?.["x-setup-key"] || "");
+  return Boolean(expected) && actual === expected;
+}
+
+function baseUrl() {
+  const explicit = String(process.env.BASE_URL || "").trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const vercelProduction = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim();
+  if (vercelProduction) return `https://${vercelProduction.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  return "";
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "GET" && req.method !== "POST") {
+    return res.status(405).json({ ok: false, error: "method_not_allowed" });
+  }
+  if (!authorized(req)) {
+    return res.status(401).json({ ok: false, error: "invalid_setup_key" });
+  }
+
+  try {
+    const action = String(req.query?.action || "info").toLowerCase();
+    const me = await botApi("getMe");
+
+    if (action === "webhook") {
+      const url = baseUrl();
+      const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+      if (!url) throw new Error("BASE_URL belum diisi.");
+      if (!secret) throw new Error("TELEGRAM_WEBHOOK_SECRET belum diisi.");
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(secret)) {
+        throw new Error("TELEGRAM_WEBHOOK_SECRET hanya boleh berisi huruf, angka, _ dan -.");
+      }
+
+      await botApi("setWebhook", {
+        url: `${url}/api/telegram`,
+        secret_token: secret,
+        allowed_updates: ["message", "callback_query"]
+      });
+
+      await botApi("setMyCommands", {
+        commands: [
+          { command: "start", description: "Buka Promo Manager" },
+          { command: "promo", description: "Buka menu promosi" },
+          { command: "promostatus", description: "Lihat status promosi" },
+          { command: "promohere", description: "Daftarkan grup ini" },
+          { command: "myid", description: "Lihat Telegram User ID" },
+          { command: "help", description: "Bantuan" }
+        ]
+      });
+
+      const webhook = await botApi("getWebhookInfo");
+      return res.status(200).json({
+        ok: true,
+        action,
+        bot: { id: me.id, username: me.username },
+        webhook
+      });
+    }
+
+    if (action === "delete-webhook") {
+      await botApi("deleteWebhook", {});
+      return res.status(200).json({ ok: true, action, bot: { id: me.id, username: me.username } });
+    }
+
+    const webhook = await botApi("getWebhookInfo");
+    return res.status(200).json({
+      ok: true,
+      service: "telegram-promo-bot",
+      bot: { id: me.id, username: me.username },
+      ownerConfigured: Boolean(String(process.env.OWNER_TELEGRAM_ID || "").trim()),
+      baseUrl: baseUrl() || null,
+      webhook
+    });
+  } catch (error) {
+    console.error("setup failed:", error);
+    return res.status(500).json({ ok: false, error: error?.message || String(error) });
+  }
+}
