@@ -1,11 +1,11 @@
 {
   "name": "telegram-promo-userapi",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check api/telegram.js && node --check api/promo-worker.js && node --check api/setup.js && node --check api/userbot-auth.js && node --check lib/promo.js && node --check lib/promo-menu.js && node --check lib/userbot.js && node --check lib/errors.js && node --check lib/supabase.js && node --check lib/supabase-config.js"
+    "check": "node --check api/telegram.js && node --check api/promo-worker.js && node --check api/setup.js && node --check api/userbot-auth.js && node --check lib/promo.js && node --check lib/promo-menu.js && node --check lib/userbot.js && node --check lib/errors.js && node --check lib/supabase.js && node --check lib/supabase-config.js && node --check api/sender-check.js && node --check api/worker-status.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

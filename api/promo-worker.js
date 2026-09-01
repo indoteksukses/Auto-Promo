@@ -1,4 +1,4 @@
-import { runPromoOnce } from "../lib/promo.js";
+import { recordWorkerHeartbeat, runPromoOnce } from "../lib/promo.js";
 import { errorInfo } from "../lib/errors.js";
 
 function authorized(req) {
@@ -13,20 +13,27 @@ function authorized(req) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("X-Promo-Endpoint", "promo-worker");
   if (!["GET", "POST"].includes(req.method)) {
-    return res.status(405).json({ ok: false, error: "method_not_allowed" });
+    return res.status(405).json({ ok: false, endpoint: "promo-worker", error: "method_not_allowed" });
   }
   if (!authorized(req)) {
-    return res.status(401).json({ ok: false, error: "invalid_promo_secret" });
+    return res.status(401).json({ ok: false, endpoint: "promo-worker", error: "invalid_promo_secret" });
   }
 
   try {
     const result = await runPromoOnce();
-    return res.status(result.ok === false ? 207 : 200).json(result);
+    try { await recordWorkerHeartbeat(result); } catch (heartbeatError) {
+      console.error("worker heartbeat failed:", heartbeatError);
+    }
+    return res.status(result.ok === false ? 207 : 200).json({ endpoint: "promo-worker", ...result });
   } catch (error) {
     console.error("promo-worker failed:", error);
+    try { await recordWorkerHeartbeat({ ok: false, due: null, reason: "worker_exception" }); } catch {}
     return res.status(500).json({
       ok: false,
+      endpoint: "promo-worker",
       error: errorInfo(error)
     });
   }

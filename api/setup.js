@@ -70,7 +70,7 @@ async function handleDb(res) {
   const checks = [];
   checks.push(await dbCheck("promo_settings", () =>
     supabase.from("promo_settings")
-      .select("id, schema_version, enabled, interval_seconds, cursor, next_run_at, last_run_at, run_token, run_lock_until, created_at, updated_at")
+      .select("id, schema_version, enabled, interval_seconds, cursor, next_run_at, last_run_at, run_token, run_lock_until, worker_last_seen_at, worker_last_result, worker_last_detail, created_at, updated_at")
       .eq("id", 1)
       .maybeSingle()
   ));
@@ -104,7 +104,7 @@ async function handleDb(res) {
       },
       supabase: getSupabaseConfigStatus(),
       checks,
-      repair: "Jalankan SUPABASE_REPAIR_v2.2.sql atau supabase.sql v2.2 di SQL Editor, lalu test lagi."
+      repair: "Jalankan SUPABASE_REPAIR_v2.3.sql atau supabase.sql v2.3 di SQL Editor, lalu test lagi."
     });
   }
 
@@ -115,12 +115,13 @@ async function handleDb(res) {
       stage: "settings_row_missing",
       error: { message: "Tabel tersedia, tetapi row promo_settings id=1 belum ada." },
       checks,
-      repair: "Jalankan supabase.sql v2.2 untuk membuat row settings default."
+      repair: "Jalankan supabase.sql v2.3 untuk membuat row settings default."
     });
   }
 
   return res.status(200).json({
     ok: true,
+    endpoint: "setup",
     action: "db",
     schemaVersion: settings.schema_version || null,
     settings,
@@ -137,6 +138,7 @@ async function handleRuntime(res) {
     const runtime = await getTeleprotoRuntime();
     return res.status(200).json({
       ok: true,
+      endpoint: "setup",
       action: "runtime",
       teleproto: {
         TelegramClient: Boolean(runtime.TelegramClient),
@@ -157,6 +159,7 @@ async function handleSender(res) {
     const sender = connected.me;
     return res.status(200).json({
       ok: true,
+      endpoint: "setup",
       action: "sender",
       sender: {
         id: String(sender?.id || ""),
@@ -183,11 +186,13 @@ async function handleSender(res) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("X-Promo-Endpoint", "setup");
   if (req.method !== "GET" && req.method !== "POST") {
-    return res.status(405).json({ ok: false, error: { message: "method_not_allowed" } });
+    return res.status(405).json({ ok: false, endpoint: "setup", error: { message: "method_not_allowed" } });
   }
   if (!authorized(req)) {
-    return res.status(401).json({ ok: false, error: { message: "invalid_setup_key" } });
+    return res.status(401).json({ ok: false, endpoint: "setup", error: { message: "invalid_setup_key" } });
   }
 
   const action = String(req.query?.action || "info").toLowerCase();
@@ -254,7 +259,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       service: "telegram-promo-userapi",
-      version: "2.2.0",
+      endpoint: "setup",
+      version: "2.3.0",
       bot: { id: me.id, username: me.username },
       config: configurationStatus(),
       baseUrl: baseUrl() || null,

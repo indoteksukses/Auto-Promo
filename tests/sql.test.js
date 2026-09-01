@@ -20,8 +20,8 @@ test("supabase schema upgrades v1 promo_targets in place and includes a run leas
 });
 
 test("supabase schema repairs all settings columns needed by diagnostics", () => {
-  for (const column of ["enabled", "interval_seconds", "cursor", "next_run_at", "last_run_at", "run_token", "run_lock_until", "schema_version", "created_at", "updated_at"]) {
+  for (const column of ["enabled", "interval_seconds", "cursor", "next_run_at", "last_run_at", "run_token", "run_lock_until", "worker_last_seen_at", "worker_last_result", "worker_last_detail", "schema_version", "created_at", "updated_at"]) {
     assert.match(sql, new RegExp(`promo_settings add column if not exists ${column}`, "i"));
   }
-  assert.match(sql, /schema_version = '2\.2\.0'/i);
+  assert.match(sql, /schema_version = '2\.3\.0'/i);
 });

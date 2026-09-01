@@ -1,4 +1,4 @@
-# Telegram Promo User API v2.2
+# Telegram Promo User API v2.3
 
 Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
 
@@ -75,6 +75,17 @@ Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FO
 Baca `INSTALL.md` untuk langkah dari nol.
 
 
-## Hotfix v2.2.1 - Vercel ESM / Teleproto
+## Hotfix v2.3.0 - Vercel ESM / Teleproto
 
-Runtime Telegram sekarang mengimpor `StringSession` langsung dari `teleproto/sessions/index.js`. Jangan menggunakan directory import `teleproto/sessions` pada Vercel/Node ESM. Dependensi `teleproto` dipin ke `1.228.5`, sama dengan project referensi yang telah bekerja. Database v2.2 tidak perlu dimigrasikan ulang untuk hotfix ini.
+Runtime Telegram sekarang mengimpor `StringSession` langsung dari `teleproto/sessions/index.js`. Jangan menggunakan directory import `teleproto/sessions` pada Vercel/Node ESM. Dependensi `teleproto` dipin ke `1.228.5`, sama dengan project referensi yang telah bekerja. Database v2.3 tidak perlu dimigrasikan ulang untuk hotfix ini.
+
+
+## Endpoint terpisah v2.3
+
+Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
+
+- `/api/sender-check?key=WEBHOOK_SETUP_KEY` hanya memeriksa akun sender dan **tidak pernah mengirim promo**.
+- `/api/worker-status?key=WEBHOOK_SETUP_KEY` hanya membaca heartbeat/status scheduler dan **tidak pernah mengirim promo**.
+- `/api/promo-worker?key=PROMO_CRON_SECRET` adalah **satu-satunya endpoint pengiriman** dan harus menjadi URL scheduler/cron.
+
+Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.

@@ -12,6 +12,12 @@
     },
     "api/userbot-auth.js": {
       "maxDuration": 90
+    },
+    "api/sender-check.js": {
+      "maxDuration": 90
+    },
+    "api/worker-status.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

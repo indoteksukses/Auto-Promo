@@ -1,4 +1,4 @@
--- Telegram Promo User API v2.2.0
+-- Telegram Promo User API v2.3.0
 -- Idempotent: aman dijalankan pada database kosong, v1, v2.0, v2.1,
 -- maupun instalasi yang sebelumnya berhenti di tengah.
 -- Tidak menghapus data promo/target yang sudah ada.
@@ -17,7 +17,10 @@ create table if not exists public.promo_settings (
   last_run_at timestamptz,
   run_token uuid,
   run_lock_until timestamptz,
-  schema_version text not null default '2.2.0',
+  worker_last_seen_at timestamptz,
+  worker_last_result text,
+  worker_last_detail jsonb,
+  schema_version text not null default '2.3.0',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -29,7 +32,10 @@ alter table public.promo_settings add column if not exists next_run_at timestamp
 alter table public.promo_settings add column if not exists last_run_at timestamptz;
 alter table public.promo_settings add column if not exists run_token uuid;
 alter table public.promo_settings add column if not exists run_lock_until timestamptz;
-alter table public.promo_settings add column if not exists schema_version text not null default '2.2.0';
+alter table public.promo_settings add column if not exists worker_last_seen_at timestamptz;
+alter table public.promo_settings add column if not exists worker_last_result text;
+alter table public.promo_settings add column if not exists worker_last_detail jsonb;
+alter table public.promo_settings add column if not exists schema_version text not null default '2.3.0';
 alter table public.promo_settings add column if not exists created_at timestamptz not null default now();
 alter table public.promo_settings add column if not exists updated_at timestamptz not null default now();
 
@@ -38,9 +44,9 @@ set interval_seconds = 900
 where interval_seconds is null or interval_seconds < 60 or interval_seconds > 604800;
 
 insert into public.promo_settings (id, enabled, interval_seconds, cursor, next_run_at, schema_version)
-values (1, false, 900, 0, now(), '2.2.0')
+values (1, false, 900, 0, now(), '2.3.0')
 on conflict (id) do update
-set schema_version = '2.2.0',
+set schema_version = '2.3.0',
     updated_at = now();
 
 -- =========================================================
@@ -243,7 +249,7 @@ begin
   perform pg_advisory_xact_lock(40420260901);
 
   insert into public.promo_settings (id, schema_version)
-  values (1, '2.2.0')
+  values (1, '2.3.0')
   on conflict (id) do nothing;
 
   select * into v_settings
@@ -262,7 +268,7 @@ begin
          next_run_at = now() + make_interval(secs => v_settings.interval_seconds),
          run_token = v_token,
          run_lock_until = now() + interval '10 minutes',
-         schema_version = '2.2.0',
+         schema_version = '2.3.0',
          updated_at = now()
    where id = 1;
 
