@@ -1,4 +1,5 @@
 import { botApi } from "../lib/telegram-bot.js";
+import { connectAuthorizedUser } from "../lib/userbot.js";
 
 function authorized(req) {
   const expected = String(process.env.WEBHOOK_SETUP_KEY || "").trim();
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
           { command: "start", description: "Buka Promo Manager" },
           { command: "promo", description: "Buka menu promosi" },
           { command: "promostatus", description: "Lihat status promosi" },
-          { command: "promohere", description: "Daftarkan grup ini" },
+          { command: "promotarget", description: "Tambah grup/channel target" },
           { command: "myid", description: "Lihat Telegram User ID" },
           { command: "help", description: "Bantuan" }
         ]
@@ -66,10 +67,30 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, action, bot: { id: me.id, username: me.username } });
     }
 
+    if (action === "sender") {
+      let client;
+      try {
+        const connected = await connectAuthorizedUser();
+        client = connected.client;
+        const sender = connected.me;
+        return res.status(200).json({
+          ok: true,
+          action,
+          sender: {
+            id: String(sender?.id || ""),
+            username: sender?.username || null,
+            firstName: sender?.firstName || null
+          }
+        });
+      } finally {
+        try { if (client) await client.disconnect(); } catch {}
+      }
+    }
+
     const webhook = await botApi("getWebhookInfo");
     return res.status(200).json({
       ok: true,
-      service: "telegram-promo-bot",
+      service: "telegram-promo-userapi",
       bot: { id: me.id, username: me.username },
       ownerConfigured: Boolean(String(process.env.OWNER_TELEGRAM_ID || "").trim()),
       baseUrl: baseUrl() || null,

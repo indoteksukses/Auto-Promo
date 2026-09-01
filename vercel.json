@@ -1,14 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/telegram.js": {
-      "maxDuration": 30
+    "api/telegram.js": { "maxDuration": 30 },
+    "api/promo-worker.js": { "maxDuration": 60 },
+    "api/setup.js": { "maxDuration": 30 },
+    "api/userbot-auth.js": { "maxDuration": 90 }
+  },
+  "rewrites": [
+    {
+      "source": "/api/userbot-login-start",
+      "destination": "/api/userbot-auth?action=start"
     },
-    "api/promo-worker.js": {
-      "maxDuration": 60
-    },
-    "api/setup.js": {
-      "maxDuration": 30
+    {
+      "source": "/api/userbot-login-verify",
+      "destination": "/api/userbot-auth?action=verify"
     }
-  }
+  ]
 }

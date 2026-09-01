@@ -73,7 +73,7 @@ async function handleMessage(message) {
       "Perintah utama:",
       "• /start — buka menu",
       "• /promo — buka menu",
-      "• /promohere — daftarkan grup tempat perintah dikirim",
+      "• /promotarget @username — tambah target lewat User API",
       "• /promostatus — lihat status",
       "• /myid — lihat Telegram User ID"
     ].join("\n"));
@@ -118,7 +118,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(200).json({
       ok: true,
-      service: "telegram-promo-bot",
+      service: "telegram-promo-userapi",
       ownerConfigured: Boolean(configuredOwnerId())
     });
   }

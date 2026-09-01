@@ -1,107 +1,182 @@
-# Instalasi Telegram Promo Bot dari Nol
+# Instalasi Telegram Promo User API v2.0 dari Nol
 
-Project ini **khusus Telegram Promo Bot** dan hanya berisi fitur yang diperlukan untuk sistem promosi.
+Panduan ini untuk deployment baru menggunakan:
 
-Arsitektur:
+- Telegram Bot dari BotFather sebagai panel kontrol;
+- Telegram User API / MTProto sebagai akun pengirim;
+- Supabase sebagai database;
+- Vercel sebagai hosting serverless;
+- scheduler eksternal seperti cron-job.org bila menggunakan Vercel Hobby.
 
-- Telegram Bot API = menerima tombol/perintah dan mengirim promo.
-- Vercel = menjalankan webhook dan worker.
-- Supabase = menyimpan daftar promo, target, interval, status, dan log.
-- cron-job.org = memanggil worker setiap 1 menit jika Anda memakai Vercel Hobby.
+---
 
-> Gunakan bot hanya pada grup/channel yang Anda kelola atau yang memang mengizinkan bot promosi otomatis.
+## 1. Extract project
 
-## 1. Buat bot Telegram
-
-1. Buka `@BotFather` di Telegram.
-2. Jalankan `/newbot`.
-3. Tentukan nama dan username bot.
-4. Simpan token yang diberikan BotFather.
-
-Contoh bentuk token:
+Extract ZIP project. Folder utamanya bernama:
 
 ```text
-1234567890:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+telegram-promo-userapi
 ```
 
-Token tersebut nanti menjadi `TELEGRAM_BOT_TOKEN`.
+Upload folder tersebut ke repository GitHub baru, atau import langsung sesuai workflow deployment Anda.
 
-## 2. Siapkan project Supabase
+Jangan pernah upload `.env` yang berisi token/session asli.
 
-1. Buat project baru di Supabase.
-2. Buka **SQL Editor**.
-3. Buat query baru.
-4. Copy seluruh isi file `supabase.sql` dari project ini.
-5. Klik **Run**.
-6. Buka **Settings > API Keys**.
-7. Simpan:
-   - Project URL -> `SUPABASE_URL`
-   - Secret key `sb_secret_...` -> `SUPABASE_SECRET_KEY`
+---
 
-Jangan pernah menaruh Secret key Supabase di HTML/browser/public repository.
+## 2. Buat bot panel di BotFather
 
-## 3. Upload source ke GitHub
-
-1. Extract ZIP `Telegram_Promo_Bot_v1.0.zip`.
-2. Buat repository GitHub baru, misalnya `telegram-promo-bot`.
-3. Upload seluruh isi folder project.
-4. Jangan upload file `.env` jika Anda membuatnya sendiri.
-
-Project yang benar berisi kira-kira:
+Buka `@BotFather` di Telegram:
 
 ```text
-telegram-promo-bot/
-├─ api/
-│  ├─ telegram.js
-│  ├─ promo-worker.js
-│  └─ setup.js
-├─ lib/
-├─ tests/
-├─ supabase.sql
-├─ INSTALL.md
-├─ README.md
-├─ package.json
-└─ vercel.json
+/newbot
 ```
 
-## 4. Deploy ke Vercel
-
-1. Login ke Vercel.
-2. Pilih **Add New > Project**.
-3. Import repository GitHub `telegram-promo-bot`.
-4. Di **Environment Variables**, isi:
+Ikuti proses sampai mendapatkan token seperti:
 
 ```text
-TELEGRAM_BOT_TOKEN=TOKEN_DARI_BOTFATHER
-TELEGRAM_WEBHOOK_SECRET=secret_webhook_acak_123
-WEBHOOK_SETUP_KEY=setup_key_acak_yang_berbeda
-OWNER_TELEGRAM_ID=
+123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
 
+Simpan sebagai:
+
+```text
+TELEGRAM_BOT_TOKEN
+```
+
+Bot ini hanya untuk panel menu. Bot tidak perlu dimasukkan ke grup promosi target.
+
+---
+
+## 3. Buat Telegram API ID dan API Hash
+
+Login ke:
+
+```text
+https://my.telegram.org
+```
+
+Pilih:
+
+```text
+API development tools
+```
+
+Buat aplikasi Telegram Anda sendiri lalu simpan:
+
+```text
+api_id
+api_hash
+```
+
+Masukkan nanti ke Vercel sebagai:
+
+```text
+TELEGRAM_API_ID=12345678
+TELEGRAM_API_HASH=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Gunakan API ID/API Hash milik Anda sendiri.
+
+---
+
+## 4. Buat project Supabase
+
+Buat project Supabase baru.
+
+Buka:
+
+```text
+SQL Editor -> New query
+```
+
+Copy seluruh isi file:
+
+```text
+supabase.sql
+```
+
+Kemudian klik **Run**.
+
+Setelah sukses, ambil:
+
+```text
+Project URL
+Secret key
+```
+
+Masukkan ke Vercel sebagai:
+
+```text
 SUPABASE_URL=https://xxxx.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_xxxxxxxxx
-
-PROMO_CRON_SECRET=cron_secret_panjang_acak
-PROMO_SEND_DELAY_MS=500
 ```
 
-`BASE_URL` boleh dikosongkan di Vercel karena project otomatis membaca production URL Vercel. Jika memakai custom domain, Anda boleh menambahkan:
+Jika project Supabase Anda masih memakai key legacy, `SUPABASE_SERVICE_ROLE_KEY` juga didukung sebagai fallback.
+
+---
+
+## 5. Buat secret sendiri
+
+Buat tiga string acak yang berbeda, misalnya:
 
 ```text
-BASE_URL=https://domain-anda.com
+TELEGRAM_WEBHOOK_SECRET=promoWebhook_xxxxx
+WEBHOOK_SETUP_KEY=promoSetup_xxxxx
+PROMO_CRON_SECRET=promoCron_xxxxx
 ```
 
-Untuk `TELEGRAM_WEBHOOK_SECRET`, gunakan hanya huruf, angka, `_`, dan `-`.
-
-5. Klik **Deploy**.
-6. Setelah selesai, copy URL production, contoh:
+Untuk `TELEGRAM_WEBHOOK_SECRET`, gunakan hanya:
 
 ```text
-https://telegram-promo-bot.vercel.app
+A-Z a-z 0-9 _ -
 ```
 
-## 5. Pasang webhook Telegram
+Jangan memakai secret yang sama untuk ketiga fungsi.
 
-Buka URL berikut di browser:
+---
+
+## 6. Deploy pertama ke Vercel
+
+Import repository ke Vercel.
+
+Tambahkan Environment Variables berikut:
+
+```text
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+WEBHOOK_SETUP_KEY=
+
+TELEGRAM_API_ID=
+TELEGRAM_API_HASH=
+
+SUPABASE_URL=
+SUPABASE_SECRET_KEY=
+
+PROMO_CRON_SECRET=
+PROMO_SEND_DELAY_MS=1000
+```
+
+Untuk deployment pertama, boleh kosongkan dahulu:
+
+```text
+OWNER_TELEGRAM_ID=
+TELEGRAM_USER_SESSION=
+```
+
+`BASE_URL` juga boleh dikosongkan karena project dapat membaca production URL Vercel. Jika ingin eksplisit:
+
+```text
+BASE_URL=https://nama-project-anda.vercel.app
+```
+
+Deploy project.
+
+---
+
+## 7. Pasang webhook bot panel
+
+Setelah mendapatkan domain Vercel, buka browser:
 
 ```text
 https://DOMAIN-ANDA/api/setup?action=webhook&key=WEBHOOK_SETUP_KEY_ANDA
@@ -110,191 +185,197 @@ https://DOMAIN-ANDA/api/setup?action=webhook&key=WEBHOOK_SETUP_KEY_ANDA
 Contoh:
 
 ```text
-https://telegram-promo-bot.vercel.app/api/setup?action=webhook&key=setup_key_acak_yang_berbeda
+https://promo-userapi.vercel.app/api/setup?action=webhook&key=promoSetup_xxxxx
 ```
 
-Jika berhasil, respons JSON akan berisi:
+Jika sukses, response JSON berisi:
 
-```text
-"ok": true
+```json
+{
+  "ok": true
+}
 ```
 
-Endpoint setup juga memasang daftar command bot.
+---
 
-Untuk mengecek status webhook:
+## 8. Cari OWNER_TELEGRAM_ID
 
-```text
-https://DOMAIN-ANDA/api/setup?action=info&key=WEBHOOK_SETUP_KEY_ANDA
-```
-
-## 6. Tentukan OWNER_TELEGRAM_ID
-
-Jika Anda belum tahu Telegram User ID Anda:
-
-1. Buka chat private dengan bot yang baru dibuat.
-2. Kirim:
+Buka bot panel Anda lalu kirim:
 
 ```text
 /myid
 ```
 
-Bot akan membalas angka seperti:
+Bot akan menampilkan Telegram User ID, contoh:
 
 ```text
 123456789
 ```
 
-3. Masuk ke **Vercel > Project > Settings > Environment Variables**.
-4. Isi:
+Masukkan ke Vercel:
 
 ```text
 OWNER_TELEGRAM_ID=123456789
 ```
 
-5. Redeploy project dari Vercel.
+Kemudian **Redeploy**.
 
-Setelah ini hanya akun Telegram tersebut yang dapat mengelola Promo Manager.
+Setelah ini hanya akun owner tersebut yang bisa menggunakan menu pengaturan.
 
-## 7. Pasang scheduler setiap 1 menit
+---
 
-Worker promo tidak berjalan sendiri pada serverless. Worker harus dipanggil berkala.
+## 9. Login akun Telegram biasa sebagai sender
 
-### Rekomendasi untuk Vercel Hobby: cron-job.org
+Pastikan `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `WEBHOOK_SETUP_KEY`, Supabase, dan deployment sudah aktif.
 
-1. Buat akun di `cron-job.org`.
-2. Buat cronjob baru.
-3. URL:
+Buka:
 
 ```text
-https://DOMAIN-ANDA/api/promo-worker
+https://DOMAIN-ANDA/setup-userbot.html
 ```
 
-4. Method: `GET`.
-5. Schedule: **Every 1 minute**.
-6. Tambahkan Custom Header:
+Isi:
+
+1. `WEBHOOK_SETUP_KEY`;
+2. nomor Telegram akun pengirim dalam format internasional, contoh `+628123456789`;
+3. klik **Kirim kode Telegram**;
+4. masukkan kode login yang diterima;
+5. bila akun memakai Two-Step Verification, masukkan password 2FA;
+6. klik **Login & Buat Session**.
+
+Jika berhasil akan muncul:
 
 ```text
-Authorization: Bearer PROMO_CRON_SECRET_ANDA
+TELEGRAM_USER_SESSION
 ```
 
-Contoh:
+Copy session tersebut ke Vercel:
 
 ```text
-Authorization: Bearer cron_secret_panjang_acak
+TELEGRAM_USER_SESSION=xxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-7. Simpan dan jalankan **Test run**.
+Kemudian **Redeploy**.
 
-Jika bot masih Stop atau belum jatuh tempo, hasil normal dapat berupa:
+Untuk mengecek session sender setelah redeploy, buka:
 
-```json
-{"ok":true,"due":false}
+```text
+https://DOMAIN-ANDA/api/setup?action=sender&key=WEBHOOK_SETUP_KEY_ANDA
 ```
 
-Jangan membuat scheduler lebih lambat dari interval terkecil yang ingin Anda gunakan. Agar pilihan interval 1 menit bekerja, worker juga sebaiknya dipanggil setiap 1 menit.
+Jika session valid, response akan menampilkan akun sender yang terhubung.
 
-### Alternatif untuk Vercel Pro
+### Sangat penting
 
-Vercel Pro mendukung Cron Job per menit. Anda dapat menambahkan ini ke `vercel.json`:
+`TELEGRAM_USER_SESSION` adalah kredensial login akun Telegram Anda. Siapa pun yang mendapatkannya berpotensi mengakses session tersebut.
 
-```json
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/telegram.js": { "maxDuration": 30 },
-    "api/promo-worker.js": { "maxDuration": 60 },
-    "api/setup.js": { "maxDuration": 30 }
-  },
-  "crons": [
-    {
-      "path": "/api/promo-worker",
-      "schedule": "* * * * *"
-    }
-  ]
-}
+Jangan:
+
+- memasukkannya ke GitHub;
+- mengirimkannya ke grup/chat;
+- memasukkannya ke screenshot publik;
+- menyimpannya di frontend/browser code.
+
+Simpan hanya sebagai secret Environment Variable Vercel.
+
+---
+
+## 10. Join grup promosi dengan akun sender
+
+Gunakan akun Telegram biasa yang tadi dibuat session-nya.
+
+Join grup-grup promosi secara normal lewat aplikasi Telegram.
+
+Contoh target publik:
+
+```text
+@salvatorrei
 ```
 
-Lalu tambahkan `CRON_SECRET` di Vercel. Worker mendukung `CRON_SECRET` maupun `PROMO_CRON_SECRET`.
+Jika grup mengizinkan promosi untuk member biasa, akun sender tidak perlu menjadi admin.
 
-## 8. Buka Promo Manager
+Bot panel juga tidak perlu masuk ke grup tersebut.
 
-Di private chat owner dengan bot, kirim:
+Untuk channel broadcast biasa, member umum biasanya tidak dapat posting. Target channel hanya akan berhasil bila akun sender memang memiliki izin posting pada channel tersebut.
+
+---
+
+## 11. Tambahkan target dari menu bot
+
+Buka bot panel lalu:
 
 ```text
 /start
 ```
 
-Menu utama:
+Pilih:
 
 ```text
-📣 PROMO MANAGER
-
-[ 📝 Menu Promo ] [ 🎯 Grup/Channel ]
-[             ⏱ Interval             ]
-[ ▶️ Start / ⏹ Stop ] [ 🔄 Refresh ]
-[              ❌ Tutup              ]
+🎯 Grup/Channel
+-> ➕ Tambah Grup/Channel
 ```
 
-## 9. Tambahkan materi promo
-
-1. Tekan **📝 Menu Promo**.
-2. Tekan **➕ Tambah Promo**.
-3. Kirim teks promosi.
-4. Ulangi untuk Promo 2, Promo 3, dan seterusnya.
-
-Setiap promo memiliki tombol:
-
-- Aktif / Nonaktif
-- Edit isi
-- Hapus
-
-Contoh rotasi:
+Kirim salah satu:
 
 ```text
-Promo 1 -> Promo 2 -> Promo 3 -> Promo 1 -> ...
+@salvatorrei
 ```
 
-## 10. Tambahkan grup/channel
-
-Sebelum menambahkan target:
-
-1. Tambahkan bot ke grup/channel tersebut.
-2. Jadikan bot **admin**.
-3. Untuk channel, bot harus mempunyai izin **Post Messages**.
-4. Akun yang menjadi `OWNER_TELEGRAM_ID` juga harus admin/creator target.
-
-Dari private chat:
-
-1. Buka **🎯 Grup/Channel**.
-2. Tekan **➕ Tambah Grup/Channel**.
-3. Kirim salah satu:
+atau:
 
 ```text
-@usernamegrup
-https://t.me/usernamegrup
--1001234567890
+salvatorrei
 ```
 
-Untuk grup private yang tidak memiliki username, cara termudah:
-
-1. Tambahkan bot sebagai admin ke grup.
-2. Dari grup itu, owner kirim:
+atau:
 
 ```text
-/promohere
+https://t.me/salvatorrei
 ```
 
-Target akan masuk ke daftar Promo Manager.
+Project akan memakai User API untuk resolve target dan menyimpannya ke Supabase.
 
-Setiap target dapat:
+Jika target tidak ditemukan atau session sender belum benar, bot akan menampilkan error.
 
-- Aktif / Nonaktif
-- Edit nama/label
-- Hapus
+---
 
-## 11. Atur interval
+## 12. Tambahkan beberapa promo
 
-Buka **⏱ Interval** lalu pilih:
+Dari menu utama:
+
+```text
+📝 Menu Promo
+-> ➕ Tambah Promo
+```
+
+Tambahkan misalnya:
+
+```text
+Promo 1
+Promo 2
+Promo 3
+```
+
+Setiap promo dapat:
+
+- diedit;
+- dihapus;
+- diaktifkan;
+- dinonaktifkan.
+
+Hanya promo aktif yang ikut rotasi.
+
+---
+
+## 13. Atur interval
+
+Pilih:
+
+```text
+⏱ Interval
+```
+
+Preset tersedia:
 
 ```text
 1 menit
@@ -310,7 +391,7 @@ Buka **⏱ Interval** lalu pilih:
 Custom
 ```
 
-Custom menerima format seperti:
+Custom mendukung contoh:
 
 ```text
 90s
@@ -319,36 +400,93 @@ Custom menerima format seperti:
 2d
 ```
 
-Minimum 60 detik, maksimum 7 hari.
+Minimum project adalah 60 detik. Namun gunakan interval yang sesuai aturan masing-masing grup. Telegram dapat menerapkan `SLOWMODE_WAIT` atau `FLOOD_WAIT`.
 
-## 12. Start
+---
+
+## 14. Pasang scheduler
+
+Endpoint worker:
+
+```text
+https://DOMAIN-ANDA/api/promo-worker
+```
+
+Worker sebaiknya dipanggil setiap 1 menit. Database sendiri yang memutuskan apakah interval promo sudah jatuh tempo.
+
+### Vercel Hobby
+
+Vercel Hobby membatasi cron bawaan menjadi satu kali per hari, sehingga untuk interval menit/jam gunakan scheduler eksternal seperti cron-job.org.
+
+Buat job:
+
+```text
+URL:
+https://DOMAIN-ANDA/api/promo-worker
+
+Method:
+GET
+
+Interval:
+Every 1 minute
+```
+
+Tambahkan custom header:
+
+```text
+Authorization: Bearer PROMO_CRON_SECRET_ANDA
+```
+
+Contoh:
+
+```text
+Authorization: Bearer promoCron_xxxxx
+```
+
+Response ketika belum waktunya mengirim:
+
+```json
+{
+  "ok": true,
+  "due": false
+}
+```
+
+Itu normal.
+
+---
+
+## 15. Start promosi
 
 Pastikan sudah ada:
 
-- minimal 1 promo aktif
-- minimal 1 grup/channel aktif
-- scheduler sudah aktif
+```text
+minimal 1 promo aktif
+minimal 1 target aktif
+TELEGRAM_USER_SESSION sudah terisi
+scheduler aktif
+```
 
-Lalu tekan:
+Buka:
+
+```text
+/start
+```
+
+Tekan:
 
 ```text
 ▶️ Start
 ```
 
-Saat Start, promo pertama akan dikirim ketika worker berikutnya berjalan. Setelah itu rotasi mengikuti interval.
-
-Contoh 3 promo, interval 15 menit:
+Jika interval 15 menit dengan tiga promo:
 
 ```text
-12:00 -> Promo 1 -> semua target aktif
-12:15 -> Promo 2 -> semua target aktif
-12:30 -> Promo 3 -> semua target aktif
-12:45 -> Promo 1 -> semua target aktif
+12:00 -> Promo 1 -> seluruh target aktif
+12:15 -> Promo 2 -> seluruh target aktif
+12:30 -> Promo 3 -> seluruh target aktif
+12:45 -> Promo 1 -> seluruh target aktif
 ```
-
-Semua target menerima promo yang sama pada satu putaran.
-
-## 13. Stop
 
 Tekan:
 
@@ -356,69 +494,81 @@ Tekan:
 ⏹ Stop
 ```
 
-Scheduler boleh tetap berjalan; worker akan melihat status Stop dan tidak mengirim pesan.
+untuk menghentikan pengiriman otomatis tanpa menghapus data promo/target.
 
-## Troubleshooting
+---
 
-### Bot tidak merespons /start
+## 16. Melihat error target
 
-Cek:
-
-```text
-https://DOMAIN-ANDA/api/setup?action=info&key=WEBHOOK_SETUP_KEY_ANDA
-```
-
-Pastikan webhook URL mengarah ke:
+Masuk:
 
 ```text
-https://DOMAIN-ANDA/api/telegram
+🎯 Grup/Channel
+-> pilih target
 ```
 
-### Worker 401
-
-`PROMO_CRON_SECRET` di Vercel tidak sama dengan header scheduler.
-
-Header yang benar:
+Detail target menampilkan:
 
 ```text
-Authorization: Bearer SECRET_ANDA
+Terakhir berhasil
+Error terakhir
 ```
 
-### Tidak bisa menambahkan grup/channel
-
-Pastikan:
-
-- bot berada di target
-- bot admin
-- owner admin/creator
-- untuk channel: bot boleh Post Messages
-
-### Bot Start tetapi tidak mengirim
-
-Periksa:
-
-1. scheduler berjalan setiap 1 menit
-2. minimal 1 promo berstatus aktif
-3. minimal 1 target berstatus aktif
-4. bot masih menjadi admin target
-5. Vercel Function Logs untuk `/api/promo-worker`
-6. tabel `promo_run_logs` di Supabase
-
-### Salah memasukkan input saat Add/Edit
-
-Kirim:
+Beberapa error Telegram yang umum:
 
 ```text
-/cancel
+CHANNEL_PRIVATE
+CHAT_WRITE_FORBIDDEN
+CHAT_SEND_PLAIN_FORBIDDEN
+USER_BANNED_IN_CHANNEL
+SLOWMODE_WAIT_x
+FLOOD_WAIT_x
 ```
 
-State input otomatis kedaluwarsa setelah sekitar 15 menit.
+Artinya antara lain akun belum join, tidak boleh menulis, terkena pembatasan, slow mode, atau Telegram meminta jeda.
 
-## Keamanan
+Project tidak mencoba mengakali pembatasan tersebut.
 
-- Jangan commit `.env`.
-- Jangan membagikan `TELEGRAM_BOT_TOKEN`.
-- Jangan membagikan `SUPABASE_SECRET_KEY`.
-- Gunakan secret berbeda untuk webhook, setup, dan scheduler.
-- Bot memverifikasi owner dan admin target sebelum target disimpan.
-- Gunakan hanya pada grup/channel yang Anda kelola atau memiliki izin promosi otomatis.
+---
+
+## Environment Variables lengkap
+
+```text
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+WEBHOOK_SETUP_KEY=
+BASE_URL=
+OWNER_TELEGRAM_ID=
+
+TELEGRAM_API_ID=
+TELEGRAM_API_HASH=
+TELEGRAM_USER_SESSION=
+
+SUPABASE_URL=
+SUPABASE_SECRET_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+PROMO_CRON_SECRET=
+PROMO_SEND_DELAY_MS=1000
+```
+
+---
+
+## Checklist akhir
+
+```text
+[ ] supabase.sql sudah dijalankan
+[ ] TELEGRAM_BOT_TOKEN sudah benar
+[ ] TELEGRAM_API_ID sudah benar
+[ ] TELEGRAM_API_HASH sudah benar
+[ ] webhook bot panel sudah dipasang
+[ ] OWNER_TELEGRAM_ID sudah diisi
+[ ] akun sender berhasil login
+[ ] TELEGRAM_USER_SESSION sudah diisi
+[ ] akun sender sudah join grup promosi
+[ ] target sudah ditambahkan melalui menu
+[ ] promo sudah ditambahkan
+[ ] scheduler berjalan tiap 1 menit
+[ ] PROMO_CRON_SECRET pada scheduler benar
+[ ] tombol Start sudah ditekan
+```

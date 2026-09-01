@@ -1,12 +1,16 @@
 {
-  "name": "telegram-promo-bot",
-  "version": "1.0.0",
+  "name": "telegram-promo-userapi",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.112.3"
+    "@supabase/supabase-js": "^2.112.3",
+    "teleproto": "1.228.5"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

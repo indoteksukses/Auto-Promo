@@ -1,67 +1,72 @@
-# Telegram Promo Bot v1.0
+# Telegram Promo User API v2.0
 
-Standalone Telegram bot untuk mengirim beberapa materi promosi secara bergantian ke beberapa grup/channel dengan satu interval global.
+Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
+
+Bot dari BotFather hanya dipakai sebagai **panel kontrol** dengan tombol. Pesan promosi tidak dikirim oleh bot panel, tetapi oleh akun Telegram biasa yang login melalui `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, dan `TELEGRAM_USER_SESSION`.
 
 ## Fitur
 
-- Menu tombol Telegram / inline keyboard.
-- Daftar `Promo 1`, `Promo 2`, dan seterusnya.
-- Tambah, edit, hapus, aktif/nonaktif promo.
-- Daftar grup/channel target.
-- Tambah, edit label, hapus, aktif/nonaktif target.
-- Interval preset dan custom: 60 detik sampai 7 hari.
-- Start / Stop.
-- Rotasi global: Promo 1 -> Promo 2 -> Promo 3 -> Promo 1.
-- Atomic worker claim untuk mencegah broadcast ganda jika scheduler terpanggil bersamaan.
-- Log hasil broadcast di Supabase.
-- Owner-only management melalui `OWNER_TELEGRAM_ID`.
-- Verifikasi bot dan owner sebagai admin target.
+- Menu Telegram berbasis inline button.
+- List Promo: tambah, lihat, edit, aktif/nonaktif, hapus.
+- List Grup/Channel: tambah, edit label, aktif/nonaktif, hapus.
+- Tambah target menggunakan `@username`, `username`, atau `https://t.me/username`.
+- Tidak perlu menjadikan bot panel sebagai admin/member target.
+- Akun Telegram pengirim harus sudah join target dan memang diizinkan mengirim pesan/promosi.
+- Rotasi promo: Promo 1 -> Promo 2 -> Promo 3 -> kembali Promo 1.
+- Satu interval global untuk seluruh target aktif.
+- Start / Stop dari tombol.
+- Log berhasil/gagal per broadcast di Supabase.
+- Error target terakhir ditampilkan pada detail target.
+- Mendukung Telegram 2FA saat membuat session.
+- Cocok dengan Vercel + Supabase.
 
-## Quick start
+## Arsitektur
 
-Baca **INSTALL.md** untuk pemasangan lengkap dari nol.
+1. **BotFather Bot / Bot API**
+   - menerima `/start` dan callback tombol;
+   - hanya dapat dikelola `OWNER_TELEGRAM_ID`;
+   - tidak mengirim promo ke grup target.
 
-Alur setelah terpasang:
+2. **Telegram User API / MTProto**
+   - login sebagai akun Telegram biasa;
+   - session dibuat melalui `/setup-userbot.html`;
+   - mengirim promo sebagai akun tersebut.
+
+3. **Supabase**
+   - `promo_messages`: materi promosi;
+   - `promo_targets`: target grup/channel;
+   - `promo_settings`: interval, start/stop, cursor rotasi;
+   - `promo_run_logs`: riwayat broadcast;
+   - `promo_ui_states`: state input menu;
+   - `promo_login_sessions`: state login sementara saat membuat session.
+
+4. **Scheduler**
+   - memanggil `/api/promo-worker` berkala;
+   - database menentukan apakah interval promo sudah jatuh tempo;
+   - scheduler boleh memanggil worker setiap 1 menit meskipun interval promosi diatur 15m/1h/dll.
+
+## Contoh rotasi
+
+Dengan interval 15 menit dan tiga materi aktif:
 
 ```text
-/start
-  -> Menu Promo -> Tambah Promo 1, 2, 3...
-  -> Grup/Channel -> Tambah target
-  -> Interval -> pilih waktu
-  -> Start
+12:00 -> Promo 1 -> semua target aktif
+12:15 -> Promo 2 -> semua target aktif
+12:30 -> Promo 3 -> semua target aktif
+12:45 -> Promo 1 -> semua target aktif
 ```
 
-Worker:
+## Target grup orang lain
 
-```text
-GET /api/promo-worker
-Authorization: Bearer <PROMO_CRON_SECRET>
-```
+Contoh grup promosi publik `@salvatorrei` dapat dimasukkan sebagai target apabila:
 
-Webhook:
+- akun Telegram yang dipakai sebagai sender sudah join grup tersebut;
+- grup memang mengizinkan promosi;
+- akun tidak dibatasi/dibanned;
+- interval yang digunakan tidak melanggar aturan grup atau slow mode Telegram.
 
-```text
-POST /api/telegram
-```
+Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FORBIDDEN`, `SLOWMODE_WAIT`, `FLOOD_WAIT`, atau `USER_BANNED_IN_CHANNEL` akan dicatat sebagai gagal.
 
-Setup webhook:
+## Instalasi
 
-```text
-GET /api/setup?action=webhook&key=<WEBHOOK_SETUP_KEY>
-```
-
-## Environment variables
-
-Lihat `.env.example`.
-
-## Database
-
-Jalankan `supabase.sql` pada Supabase SQL Editor.
-
-## Test
-
-```bash
-npm test
-```
-
-Gunakan hanya pada grup/channel yang Anda kelola atau yang memberikan izin untuk promosi otomatis.
+Baca `INSTALL.md` untuk langkah dari nol.
