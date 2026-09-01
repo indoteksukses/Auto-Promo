@@ -12,7 +12,14 @@ test("sender/setup diagnostics cannot invoke promo broadcasting", () => {
   assert.match(sender, /endpoint:\s*"sender-check"/);
 });
 
-test("promo worker is the only endpoint in this group that runs broadcast", () => {
+test("promo worker runs broadcast", () => {
   assert.match(worker, /runPromoOnce/);
   assert.match(worker, /endpoint:\s*"promo-worker"/);
+});
+
+test("easy scheduler accepts WEBHOOK_SETUP_KEY and supports non-sending check mode", () => {
+  assert.match(worker, /WEBHOOK_SETUP_KEY/);
+  assert.match(worker, /req\.query\?\.key/);
+  assert.match(worker, /req\.query\?\.check/);
+  assert.match(worker, /Mode check tidak mengirim promo/);
 });

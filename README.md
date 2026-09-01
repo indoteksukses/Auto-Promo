@@ -89,3 +89,23 @@ Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
 - `/api/promo-worker?key=PROMO_CRON_SECRET` adalah **satu-satunya endpoint pengiriman** dan harus menjadi URL scheduler/cron.
 
 Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.
+
+## v2.4 - Scheduler mode mudah
+
+Untuk pengguna yang tidak ingin mengatur custom HTTP header di cron-job.org, worker sekarang dapat memakai `WEBHOOK_SETUP_KEY` langsung di URL.
+
+Tes key tanpa mengirim promo:
+
+```text
+https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA&check=1
+```
+
+Jika benar, hasilnya memiliki `"mode":"check"` dan `"auth":true`.
+
+URL cron-job.org yang digunakan setiap 1 menit:
+
+```text
+https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA
+```
+
+Tidak perlu menambahkan header. `PROMO_CRON_SECRET` tetap didukung untuk pengguna lama, tetapi opsional pada mode mudah.

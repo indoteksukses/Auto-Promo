@@ -646,3 +646,37 @@ Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
 - `/api/promo-worker?key=PROMO_CRON_SECRET` adalah **satu-satunya endpoint pengiriman** dan harus menjadi URL scheduler/cron.
 
 Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.
+
+# CARA PALING MUDAH MEMASANG SCHEDULER (v2.4)
+
+Jika konfigurasi header membingungkan, gunakan cara ini. Anda tidak perlu mengisi `PROMO_CRON_SECRET`.
+
+1. Pastikan `WEBHOOK_SETUP_KEY` sudah ada di Vercel. Ini key yang sama yang Anda gunakan untuk `/api/setup?...&key=...`.
+2. Redeploy Production setelah memasang v2.4.
+3. Tes key TANPA mengirim pesan dengan membuka:
+
+```text
+https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA&check=1
+```
+
+Hasil benar:
+
+```json
+{"ok":true,"endpoint":"promo-worker","mode":"check","auth":true,"authMethod":"setup_key"}
+```
+
+4. Di cron-job.org buat satu cron setiap 1 menit dengan Method GET dan URL:
+
+```text
+https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA
+```
+
+5. Jangan menambahkan header Authorization atau X-Promo-Secret. URL di atas sudah cukup.
+6. Jalankan Test Run di cron-job.org. Jika `due:false`, itu berarti worker berhasil tetapi belum waktunya mengirim. Jika `due:true`, worker akan mengirim promo yang jatuh tempo.
+7. Cek:
+
+```text
+https://DOMAIN-ANDA/api/worker-status?key=WEBHOOK_SETUP_KEY_ANDA
+```
+
+Jika cron sudah berjalan, `schedulerHealthy` akan menjadi `true` dan `workerLastSeenAt` tidak lagi `null`.

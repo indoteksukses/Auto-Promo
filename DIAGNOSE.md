@@ -50,3 +50,19 @@ Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
 - `/api/promo-worker?key=PROMO_CRON_SECRET` adalah **satu-satunya endpoint pengiriman** dan harus menjadi URL scheduler/cron.
 
 Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.
+
+## v2.4: jika scheduler masih merah
+
+Gunakan mode mudah dan jangan pakai header.
+
+Pertama buka:
+
+```text
+/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA&check=1
+```
+
+- `auth:true` = key benar.
+- `scheduler_key_missing` = parameter `?key=` belum ada.
+- `scheduler_key_wrong` = nilai key berbeda dengan `WEBHOOK_SETUP_KEY` Production di Vercel.
+
+Setelah `auth:true`, cron-job.org harus memakai URL yang sama tetapi tanpa `&check=1`.

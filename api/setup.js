@@ -31,7 +31,8 @@ function configurationStatus() {
     TELEGRAM_API_ID: Boolean(apiIdRaw) && Number.isFinite(apiId) && apiId > 0,
     TELEGRAM_API_HASH: Boolean(String(process.env.TELEGRAM_API_HASH || "").trim()),
     TELEGRAM_USER_SESSION: Boolean(String(process.env.TELEGRAM_USER_SESSION || "").trim()),
-    PROMO_CRON_SECRET: Boolean(String(process.env.PROMO_CRON_SECRET || "").trim()),
+    PROMO_CRON_SECRET_OPTIONAL: Boolean(String(process.env.PROMO_CRON_SECRET || "").trim()),
+    SCHEDULER_AUTH_READY: Boolean(String(process.env.WEBHOOK_SETUP_KEY || process.env.PROMO_CRON_SECRET || "").trim()),
     supabase: getSupabaseConfigStatus()
   };
 }
@@ -199,7 +200,8 @@ export default async function handler(req, res) {
 
   if (action === "config") {
     const config = configurationStatus();
-    const flatChecks = Object.entries(config).filter(([, value]) => typeof value === "boolean");
+    const optionalBooleanKeys = new Set(["PROMO_CRON_SECRET_OPTIONAL"]);
+    const flatChecks = Object.entries(config).filter(([key, value]) => typeof value === "boolean" && !optionalBooleanKeys.has(key));
     const missingOrInvalid = flatChecks.filter(([, value]) => !value).map(([key]) => key);
     const supabaseOk = config.supabase.urlConfigured && config.supabase.urlValid && config.supabase.keyConfigured && config.supabase.elevatedKey;
     if (!supabaseOk) missingOrInvalid.push("SUPABASE");
