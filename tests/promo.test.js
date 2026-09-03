@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatPromoInterval, parsePromoInterval } from "../lib/promo-interval.js";
+import {
+  formatPromoInterval,
+  normalizePromoSendDelayMs,
+  parsePromoInterval
+} from "../lib/promo-interval.js";
 
 test("parsePromoInterval parses supported units", () => {
   assert.equal(parsePromoInterval("15m"), 900);
@@ -20,4 +24,12 @@ test("parsePromoInterval rejects too-short interval", () => {
 test("formatPromoInterval uses compact units", () => {
   assert.equal(formatPromoInterval(900), "15m");
   assert.equal(formatPromoInterval(7200), "2h");
+});
+
+test("promo send delay has a safe default and hard bounds", () => {
+  assert.equal(normalizePromoSendDelayMs(undefined), 3000);
+  assert.equal(normalizePromoSendDelayMs("not-a-number"), 3000);
+  assert.equal(normalizePromoSendDelayMs(10), 1000);
+  assert.equal(normalizePromoSendDelayMs(9000.9), 9000);
+  assert.equal(normalizePromoSendDelayMs(90000), 15000);
 });

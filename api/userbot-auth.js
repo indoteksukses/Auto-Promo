@@ -1,21 +1,35 @@
 import { getSupabase } from "../lib/supabase.js";
+import { decryptSecret, encryptSecret, secureEqual, sessionEncryptionStatus } from "../lib/session-crypto.js";
+import {
+  importLegacySenderWhenDatabaseEmpty,
+  normalizeSenderLabel,
+  upsertPromoSender
+} from "../lib/senders.js";
 import { apiCredentials, getTeleprotoRuntime, makeUserClient } from "../lib/userbot.js";
 import { errorInfo, errorMessage } from "../lib/errors.js";
 
 function checkSetupKey(req) {
-  const expected = String(process.env.WEBHOOK_SETUP_KEY || "");
-  const actual = String(req.body?.setupKey || "");
-  return Boolean(expected) && actual === expected;
+  const expected = String(process.env.WEBHOOK_SETUP_KEY || "").trim();
+  const actual = String(req.body?.setupKey || req.headers?.["x-setup-key"] || "").trim();
+  return secureEqual(expected, actual);
+}
+
+function assertEncryptionReady() {
+  const status = sessionEncryptionStatus();
+  if (!status.configured) throw new Error("SENDER_SESSION_ENCRYPTION_KEY belum diisi di Vercel.");
+  if (!status.strongEnough) throw new Error(`SENDER_SESSION_ENCRYPTION_KEY minimal ${status.minimumCharacters} karakter.`);
 }
 
 async function startLogin(req, res) {
   const phone = String(req.body?.phone || "").trim().replace(/[^\d+]/g, "");
+  const label = normalizeSenderLabel(req.body?.label, "Akun Telegram baru");
   if (!/^\+\d{8,15}$/.test(phone)) {
     return res.status(400).json({ ok: false, error: "Nomor harus format internasional, contoh +628123456789." });
   }
 
   let client;
   try {
+    assertEncryptionReady();
     const { apiId, apiHash } = apiCredentials();
     client = await makeUserClient("");
     await client.connect();
@@ -25,12 +39,12 @@ async function startLogin(req, res) {
     const loginId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
     const supabase = getSupabase();
-    // Bersihkan login sementara yang sudah kedaluwarsa agar tabel tidak menumpuk.
     await supabase.from("promo_login_sessions").delete().lt("expires_at", new Date().toISOString());
     const { error } = await supabase.from("promo_login_sessions").insert({
       id: loginId,
       phone,
-      temp_session: client.session.save(),
+      label,
+      temp_session: encryptSecret(client.session.save()),
       phone_code_hash: result.phoneCodeHash,
       is_code_via_app: Boolean(result.isCodeViaApp),
       needs_2fa: false,
@@ -58,7 +72,14 @@ async function verifyLogin(req, res) {
   const password = String(req.body?.password || "");
   if (!loginId) return res.status(400).json({ ok: false, error: "loginId kosong." });
 
-  const supabase = getSupabase();
+  let supabase;
+  try {
+    assertEncryptionReady();
+    supabase = getSupabase();
+  } catch (error) {
+    return res.status(500).json({ ok: false, stage: "login_config", error: errorInfo(error) });
+  }
+
   const { data: row, error: readError } = await supabase.from("promo_login_sessions").select("*").eq("id", loginId).maybeSingle();
   if (readError) return res.status(500).json({ ok: false, stage: "login_session_read", error: errorInfo(readError) });
   if (!row) return res.status(404).json({ ok: false, error: "Sesi login tidak ditemukan. Mulai ulang." });
@@ -70,7 +91,7 @@ async function verifyLogin(req, res) {
   let client;
   try {
     const { apiId, apiHash } = apiCredentials();
-    client = await makeUserClient(row.temp_session);
+    client = await makeUserClient(decryptSecret(row.temp_session, { allowPlaintext: true }));
     await client.connect();
 
     if (row.needs_2fa) {
@@ -81,16 +102,14 @@ async function verifyLogin(req, res) {
           { apiId, apiHash },
           {
             password: async () => password,
-            onError: async (error) => {
+            onError: async error => {
               passwordError = error;
-              return true; // hentikan retry otomatis; user dapat mencoba lagi dari halaman setup
+              return true;
             }
           }
         );
       } catch (error) {
-        if (errorMessage(error) === "AUTH_USER_CANCEL" && passwordError) {
-          throw passwordError;
-        }
+        if (errorMessage(error) === "AUTH_USER_CANCEL" && passwordError) throw passwordError;
         throw error;
       }
     } else {
@@ -108,7 +127,7 @@ async function verifyLogin(req, res) {
         const msg = errorMessage(error);
         if (msg === "SESSION_PASSWORD_NEEDED") {
           const { error: updateError } = await supabase.from("promo_login_sessions").update({
-            temp_session: client.session.save(),
+            temp_session: encryptSecret(client.session.save()),
             needs_2fa: true
           }).eq("id", loginId);
           if (updateError) throw updateError;
@@ -121,18 +140,26 @@ async function verifyLogin(req, res) {
     const authorized = await client.checkAuthorization();
     if (!authorized) throw new Error("Telegram belum menganggap session terotorisasi.");
     const me = await client.getMe();
-    const sessionString = client.session.save();
+    if (me?.bot) throw new Error("Akun pengirim harus akun Telegram biasa, bukan bot.");
+
+    try {
+      await importLegacySenderWhenDatabaseEmpty();
+    } catch (legacyError) {
+      console.warn("legacy sender import skipped:", errorMessage(legacyError));
+    }
+
+    const sender = await upsertPromoSender({
+      sessionString: client.session.save(),
+      telegramUser: me,
+      phone: row.phone,
+      label: row.label
+    });
     await supabase.from("promo_login_sessions").delete().eq("id", loginId);
 
     return res.status(200).json({
       ok: true,
-      account: {
-        id: String(me?.id || ""),
-        username: me?.username || null,
-        firstName: me?.firstName || null
-      },
-      sessionString,
-      message: "Login berhasil. Copy sessionString ke TELEGRAM_USER_SESSION di Vercel lalu Redeploy."
+      sender,
+      message: "Login berhasil. Session telah dienkripsi dan disimpan; tidak perlu menyalin session ke Vercel."
     });
   } catch (error) {
     return res.status(400).json({ ok: false, stage: "login_verify", error: errorInfo(error) });
@@ -142,6 +169,7 @@ async function verifyLogin(req, res) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
   if (!checkSetupKey(req)) return res.status(401).json({ ok: false, error: "Setup key salah." });
   const action = String(req.query?.action || "").toLowerCase();

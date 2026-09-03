@@ -1,6 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeMtprotoError, normalizeTargetReference, telegramRateLimitInfo } from "../lib/userbot.js";
+import {
+  apiCredentials,
+  describeMtprotoError,
+  normalizeTargetReference,
+  telegramRateLimitInfo,
+  telegramSessionInvalid
+} from "../lib/userbot.js";
+
+test("apiCredentials rejects partially numeric API IDs", () => {
+  const previousId = process.env.TELEGRAM_API_ID;
+  const previousHash = process.env.TELEGRAM_API_HASH;
+  try {
+    process.env.TELEGRAM_API_ID = "123abc";
+    process.env.TELEGRAM_API_HASH = "0123456789abcdef0123456789abcdef";
+    assert.throws(() => apiCredentials(), /tidak valid/i);
+
+    process.env.TELEGRAM_API_ID = "123456";
+    assert.deepEqual(apiCredentials(), {
+      apiId: 123456,
+      apiHash: "0123456789abcdef0123456789abcdef"
+    });
+  } finally {
+    if (previousId === undefined) delete process.env.TELEGRAM_API_ID;
+    else process.env.TELEGRAM_API_ID = previousId;
+    if (previousHash === undefined) delete process.env.TELEGRAM_API_HASH;
+    else process.env.TELEGRAM_API_HASH = previousHash;
+  }
+});
 
 test("normalizeTargetReference accepts usernames and t.me links", () => {
   assert.equal(normalizeTargetReference("@salvatorrei"), "@salvatorrei");
@@ -31,6 +58,13 @@ test("telegramRateLimitInfo detects account-wide limits", () => {
   });
   assert.equal(telegramRateLimitInfo(new Error("SLOWMODE_WAIT_10")), null);
   assert.equal(telegramRateLimitInfo(new Error("PEER_FLOOD")).stopAutomation, true);
+});
+
+
+test("telegramSessionInvalid recognizes revoked sessions", () => {
+  assert.equal(telegramSessionInvalid(new Error("SESSION_REVOKED")), true);
+  assert.equal(telegramSessionInvalid(new Error("AUTH_KEY_UNREGISTERED")), true);
+  assert.equal(telegramSessionInvalid(new Error("CHAT_WRITE_FORBIDDEN")), false);
 });
 
 

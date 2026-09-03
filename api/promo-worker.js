@@ -1,5 +1,6 @@
 import { recordWorkerHeartbeat, runPromoOnce } from "../lib/promo.js";
 import { errorInfo } from "../lib/errors.js";
+import { secureEqual } from "../lib/session-crypto.js";
 
 function clean(value) {
   return String(value || "").trim();
@@ -20,10 +21,10 @@ function authResult(req) {
     return { ok: false, reason: "missing_key" };
   }
 
-  if (setupKey && provided.includes(setupKey)) {
+  if (setupKey && provided.some(value => secureEqual(setupKey, value))) {
     return { ok: true, method: "setup_key" };
   }
-  if (promoSecret && provided.includes(promoSecret)) {
+  if (promoSecret && provided.some(value => secureEqual(promoSecret, value))) {
     return { ok: true, method: "promo_secret" };
   }
 
@@ -48,8 +49,7 @@ export default async function handler(req, res) {
       ok: false,
       endpoint: "promo-worker",
       error: auth.reason === "missing_key" ? "scheduler_key_missing" : "scheduler_key_wrong",
-      cara_mudah: "Gunakan URL /api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA. Tidak perlu header.",
-      contoh: "https://DOMAIN-ANDA.vercel.app/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA"
+      cara_mudah: "Gunakan header X-Setup-Key. Hindari menaruh secret di URL atau log."
     });
   }
 

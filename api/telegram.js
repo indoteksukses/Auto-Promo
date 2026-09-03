@@ -1,5 +1,6 @@
 import { botApi, sendMessage } from "../lib/telegram-bot.js";
 import { errorMessage } from "../lib/errors.js";
+import { secureEqual } from "../lib/session-crypto.js";
 import { handlePromoCommand } from "../lib/promo-commands.js";
 import {
   handlePromoCallback,
@@ -69,11 +70,12 @@ async function handleMessage(message) {
     await sendMessage(chatId, [
       "📣 <b>TELEGRAM PROMO BOT</b>",
       "",
-      "Gunakan tombol pada Promo Manager untuk mengelola materi promo, grup/channel, interval, dan Start/Stop.",
+      "Gunakan tombol pada Promo Manager untuk mengelola materi promo, akun pengirim, rotasi akun, grup/channel, interval, dan Start/Stop.",
       "",
       "Perintah utama:",
       "• /start — buka menu",
       "• /promo — buka menu",
+      "• /promoaccounts — kelola akun pengirim",
       "• /promotarget @username — tambah target lewat User API",
       "• /promostatus — lihat status",
       "• /myid — lihat Telegram User ID"
@@ -130,7 +132,7 @@ export default async function handler(req, res) {
   }
 
   const actualSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "");
-  if (actualSecret !== expectedSecret) {
+  if (!secureEqual(expectedSecret, actualSecret)) {
     return res.status(401).json({ ok: false, error: "invalid_webhook_secret" });
   }
 

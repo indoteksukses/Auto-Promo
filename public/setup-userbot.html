@@ -3,47 +3,327 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Setup Akun Pengirim Telegram Promo</title>
+  <meta name="referrer" content="no-referrer" />
+  <title>Kelola Akun Pengirim Telegram</title>
   <style>
-    body{font-family:system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;background:#f7f7f8;color:#171717}.card{background:white;border:1px solid #ddd;border-radius:14px;padding:20px;margin-bottom:16px}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #bbb;border-radius:8px}button{margin-top:14px;padding:11px 16px;cursor:pointer;border-radius:8px;border:1px solid #999;background:white}pre{white-space:pre-wrap;word-break:break-word;background:#f2f2f2;padding:12px;border-radius:8px}.warn{background:#fff2c7;padding:12px;border-radius:8px}.hidden{display:none}code{word-break:break-all}
+    :root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--text:#17212b;--muted:#65717d;--line:#d8dee4;--primary:#1677ff;--danger:#c62828;--ok:#18794e;--warn:#9a6700}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:980px;margin:0 auto;padding:28px 16px 56px}h1{margin:0 0 8px;font-size:clamp(25px,4vw,38px)}h2{margin:0 0 14px;font-size:20px}.lead{color:var(--muted);max-width:780px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.72fr);gap:18px;align-items:start}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 8px 28px rgba(23,33,43,.06)}.notice{border-left:5px solid var(--primary);background:#eef6ff}.notice strong{display:block;margin-bottom:4px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1;min-width:210px}label{display:block;font-weight:700;margin:0 0 6px}input{width:100%;padding:11px 12px;border:1px solid #aeb8c2;border-radius:9px;font:inherit;background:#fff}input:focus{outline:3px solid rgba(22,119,255,.16);border-color:var(--primary)}button{border:1px solid #aeb8c2;border-radius:9px;padding:10px 13px;background:#fff;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{border-color:#66717d}button.primary{background:var(--primary);border-color:var(--primary);color:#fff}button.danger{color:var(--danger);border-color:#e7b8b8}button:disabled{opacity:.55;cursor:not-allowed}.accounts{display:grid;gap:12px}.account{border:1px solid var(--line);border-radius:12px;padding:14px}.account-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}.account-name{font-size:17px;font-weight:750}.meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere}.status{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:750;background:#edf1f4}.status.ready{background:#e8f7ef;color:var(--ok)}.status.cooldown{background:#fff4d6;color:var(--warn)}.status.off,.status.invalid,.status.blocked{background:#fdecec;color:var(--danger)}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fa;border-radius:10px;padding:12px;min-height:48px;color:var(--muted)}.hidden{display:none}.small{font-size:13px;color:var(--muted)}.summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.pill{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px}.empty{padding:24px;text-align:center;border:1px dashed #b8c1ca;border-radius:12px;color:var(--muted)}@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding-top:20px}.account-head{display:block}.status{margin-top:8px}}
   </style>
 </head>
 <body>
-  <h1>Setup Akun Pengirim Promo</h1>
-  <p class="warn"><b>Penting:</b> session string adalah kredensial login penuh akun Telegram. Jangan kirim ke orang lain, jangan commit ke GitHub, dan simpan hanya sebagai Environment Variable Vercel.</p>
-  <p>Akun ini adalah akun Telegram biasa yang sudah Anda join-kan ke grup promosi. Panel bot hanya mengatur daftar promo/target; pengiriman dilakukan oleh akun ini melalui Telegram User API.</p>
+  <main class="wrap">
+    <h1>Kelola Akun Pengirim Telegram</h1>
+    <p class="lead">Tambahkan beberapa akun Telegram biasa, lalu bot akan membagi target secara bergantian sesuai mode rotasi. Gunakan hanya pada grup atau channel yang sudah memberi izin promosi.</p>
 
-  <div class="card">
-    <label>WEBHOOK_SETUP_KEY</label>
-    <input id="key" type="password" autocomplete="off" />
-    <label>Nomor Telegram akun pengirim</label>
-    <input id="phone" placeholder="+628123456789" autocomplete="tel" />
-    <button id="sendCode">Kirim kode Telegram</button>
-    <pre id="startResult"></pre>
-  </div>
+    <section class="card notice">
+      <strong>Session tidak ditampilkan atau disalin ke browser.</strong>
+      Session login disimpan dalam bentuk terenkripsi AES-256-GCM di Supabase. Jangan ubah atau hilangkan <code>SENDER_SESSION_ENCRYPTION_KEY</code> setelah akun ditambahkan.
+    </section>
 
-  <div class="card hidden" id="verifyCard">
-    <label>Kode yang diterima dari Telegram</label>
-    <input id="code" autocomplete="one-time-code" />
-    <div id="passwordWrap" class="hidden">
-      <label>Password Two-Step Verification</label>
-      <input id="password" type="password" autocomplete="current-password" />
+    <section class="card">
+      <div class="toolbar">
+        <div class="field">
+          <label for="key">WEBHOOK_SETUP_KEY</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Kunci setup dari Vercel" />
+        </div>
+        <button id="loadAccounts" class="primary" type="button">Muat akun</button>
+      </div>
+      <p class="small">Kunci hanya dikirim ke API aplikasi ini dan tidak disimpan di halaman.</p>
+      <div id="globalResult" class="result">Masukkan setup key, lalu tekan Muat akun.</div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Akun pengirim</h2>
+        <div id="summary" class="summary hidden"></div>
+        <div id="accounts" class="accounts"><div class="empty">Daftar akun belum dimuat.</div></div>
+      </section>
+
+      <section>
+        <div class="card">
+          <h2>Tambah akun baru</h2>
+          <label for="label">Nama akun</label>
+          <input id="label" maxlength="80" placeholder="Contoh: Akun Promosi 1" autocomplete="off" />
+          <label for="phone" style="margin-top:12px">Nomor Telegram</label>
+          <input id="phone" placeholder="+628123456789" autocomplete="tel" inputmode="tel" />
+          <button id="sendCode" class="primary" type="button">Kirim kode Telegram</button>
+          <div id="startResult" class="result" style="margin-top:12px">Belum ada proses login.</div>
+        </div>
+
+        <div class="card hidden" id="verifyCard">
+          <h2>Verifikasi login</h2>
+          <label for="code">Kode dari Telegram</label>
+          <input id="code" autocomplete="one-time-code" inputmode="numeric" />
+          <div id="passwordWrap" class="hidden">
+            <label for="password" style="margin-top:12px">Password Two-Step Verification</label>
+            <input id="password" type="password" autocomplete="current-password" />
+          </div>
+          <button id="verify" class="primary" type="button">Verifikasi dan simpan akun</button>
+          <div id="verifyResult" class="result" style="margin-top:12px">Masukkan kode yang diterima.</div>
+        </div>
+      </section>
     </div>
-    <button id="verify">Login & Buat Session</button>
-    <pre id="verifyResult"></pre>
-    <div id="sessionWrap" class="hidden">
-      <label>TELEGRAM_USER_SESSION</label>
-      <textarea id="session" rows="8" readonly></textarea>
-      <button id="copySession">Copy Session</button>
-      <p>Masukkan ke Vercel → Settings → Environment Variables → <b>TELEGRAM_USER_SESSION</b>, Save, lalu Redeploy.</p>
-    </div>
-  </div>
+  </main>
 <script>
-let loginId="";const $=id=>document.getElementById(id);const pretty=v=>JSON.stringify(v,null,2);
-async function readApiResponse(res){const raw=await res.text();try{return JSON.parse(raw)}catch{return{ok:false,httpStatus:res.status,error:raw||`HTTP ${res.status}`}}}
-$("sendCode").onclick=async()=>{$("startResult").textContent="Mengirim kode...";try{const res=await fetch("/api/userbot-login-start",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({setupKey:$("key").value,phone:$("phone").value})});const data=await readApiResponse(res);$("startResult").textContent=pretty(data);if(data.ok&&data.loginId){loginId=data.loginId;$("verifyCard").classList.remove("hidden")}}catch(e){$("startResult").textContent=String(e)}};
-$("verify").onclick=async()=>{$("verifyResult").textContent="Memverifikasi...";try{const res=await fetch("/api/userbot-login-verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({setupKey:$("key").value,loginId,code:$("code").value,password:$("password").value})});const data=await readApiResponse(res);const safe={...data};delete safe.sessionString;$("verifyResult").textContent=pretty(safe);if(data.needs2FA)$("passwordWrap").classList.remove("hidden");if(data.ok&&data.sessionString){$("session").value=data.sessionString;$("sessionWrap").classList.remove("hidden");$("password").value="";$("code").value=""}}catch(e){$("verifyResult").textContent=String(e)}};
-$("copySession").onclick=async()=>{await navigator.clipboard.writeText($("session").value);$("copySession").textContent="Sudah dicopy"};
+"use strict";
+let loginId = "";
+const byId = id => document.getElementById(id);
+const keyValue = () => byId("key").value.trim();
+
+function errorText(data, fallback) {
+  if (typeof data?.error === "string") return data.error;
+  if (data?.error?.message) return data.error.message;
+  if (data?.message) return data.message;
+  return fallback || "Permintaan gagal.";
+}
+
+async function api(path, options = {}) {
+  const headers = { "x-setup-key": keyValue(), ...(options.headers || {}) };
+  if (options.body) headers["content-type"] = "application/json";
+  const response = await fetch(path, { ...options, headers, cache: "no-store" });
+  const raw = await response.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch { data = { ok: false, error: raw || `HTTP ${response.status}` }; }
+  if (!response.ok || (data.ok === false && !data.needs2FA)) {
+    const error = new Error(errorText(data, `HTTP ${response.status}`));
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+function setBusy(button, busy, busyText) {
+  if (!button.dataset.label) button.dataset.label = button.textContent;
+  button.disabled = busy;
+  button.textContent = busy ? busyText : button.dataset.label;
+}
+
+function formatTime(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(date) + " WIB";
+}
+
+function cooldownSeconds(sender) {
+  if (!sender.cooldown_until) return 0;
+  const ms = new Date(sender.cooldown_until).getTime() - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? Math.ceil(ms / 1000) : 0;
+}
+
+function senderName(sender) {
+  return sender.label || (sender.username ? `@${sender.username}` : sender.first_name) || `Akun ${sender.telegram_user_id || "Telegram"}`;
+}
+
+function statusInfo(sender) {
+  if (sender.legacy) return { label: "Legacy environment", className: "cooldown" };
+  if (!sender.active) return { label: "Nonaktif", className: "off" };
+  const wait = cooldownSeconds(sender);
+  if (wait) return { label: `Cooldown ${wait} detik`, className: "cooldown" };
+  const status = String(sender.status || "ready").toLowerCase();
+  return { label: status, className: ["invalid", "blocked"].includes(status) ? status : status === "ready" ? "ready" : "cooldown" };
+}
+
+function makeButton(label, handler, className = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  if (className) button.className = className;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+async function senderAction(action, sender, extra = {}) {
+  const data = await api("/api/senders", {
+    method: "POST",
+    body: JSON.stringify({ action, id: sender?.id, ...extra })
+  });
+  byId("globalResult").textContent = data.sender
+    ? `${senderName(data.sender)}: ${action} berhasil.`
+    : `${action} berhasil.`;
+  await loadAccounts();
+}
+
+function renderAccounts(data) {
+  const container = byId("accounts");
+  const summary = byId("summary");
+  container.replaceChildren();
+  summary.replaceChildren();
+
+  const counts = data.summary || {};
+  const pills = [
+    `${Number(counts.readyCount || 0)} siap`,
+    `${Number(counts.activeCount || 0)} aktif`,
+    `${Number(counts.totalCount || 0)} total`
+  ];
+  for (const text of pills) {
+    const span = document.createElement("span");
+    span.className = "pill";
+    span.textContent = text;
+    summary.appendChild(span);
+  }
+  summary.classList.remove("hidden");
+
+  if (!data.senders?.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Belum ada akun. Tambahkan akun baru melalui formulir di samping.";
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const sender of data.senders) {
+    const card = document.createElement("article");
+    card.className = "account";
+    const head = document.createElement("div");
+    head.className = "account-head";
+    const identity = document.createElement("div");
+    const name = document.createElement("div");
+    name.className = "account-name";
+    name.textContent = senderName(sender);
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = [
+      sender.username ? `@${sender.username}` : null,
+      sender.telegram_user_id ? `ID ${sender.telegram_user_id}` : null,
+      sender.phone_masked || null
+    ].filter(Boolean).join(" | ") || "Identitas legacy dari environment variable";
+    identity.append(name, meta);
+
+    const state = statusInfo(sender);
+    const badge = document.createElement("span");
+    badge.className = `status ${state.className}`;
+    badge.textContent = state.label;
+    head.append(identity, badge);
+    card.appendChild(head);
+
+    const detail = document.createElement("div");
+    detail.className = "meta";
+    detail.style.marginTop = "9px";
+    detail.textContent = `Terakhir berhasil: ${formatTime(sender.last_success_at)}${sender.last_error ? ` | Error: ${sender.last_error}` : ""}`;
+    card.appendChild(detail);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.appendChild(makeButton("Cek login", async event => {
+      setBusy(event.currentTarget, true, "Memeriksa...");
+      try { await senderAction("check", sender); }
+      catch (error) { byId("globalResult").textContent = `Gagal: ${error.message}`; }
+      finally { setBusy(event.currentTarget, false, ""); }
+    }));
+
+    if (sender.legacy) {
+      actions.appendChild(makeButton("Impor terenkripsi", async event => {
+        setBusy(event.currentTarget, true, "Mengimpor...");
+        try { await senderAction("import-legacy", sender, { label: "Akun lama" }); }
+        catch (error) { byId("globalResult").textContent = `Gagal: ${error.message}`; }
+        finally { setBusy(event.currentTarget, false, ""); }
+      }, "primary"));
+    } else {
+      actions.appendChild(makeButton(sender.active ? "Nonaktifkan" : "Aktifkan", async event => {
+        setBusy(event.currentTarget, true, "Menyimpan...");
+        try { await senderAction("toggle", sender, { active: !sender.active }); }
+        catch (error) { byId("globalResult").textContent = `Gagal: ${error.message}`; }
+        finally { setBusy(event.currentTarget, false, ""); }
+      }));
+      actions.appendChild(makeButton("Ubah nama", async () => {
+        const label = window.prompt("Nama akun baru:", senderName(sender));
+        if (label === null) return;
+        try { await senderAction("rename", sender, { label }); }
+        catch (error) { byId("globalResult").textContent = `Gagal: ${error.message}`; }
+      }));
+      actions.appendChild(makeButton("Hapus", async () => {
+        if (!window.confirm(`Hapus ${senderName(sender)} dan session terenkripsinya?`)) return;
+        try { await senderAction("delete", sender); }
+        catch (error) { byId("globalResult").textContent = `Gagal: ${error.message}`; }
+      }, "danger"));
+    }
+    card.appendChild(actions);
+    container.appendChild(card);
+  }
+}
+
+async function loadAccounts() {
+  const button = byId("loadAccounts");
+  setBusy(button, true, "Memuat...");
+  byId("globalResult").textContent = "Memuat akun dari Supabase...";
+  try {
+    const data = await api("/api/senders");
+    renderAccounts(data);
+    const encryption = data.encryption || {};
+    byId("globalResult").textContent = encryption.configured && encryption.strongEnough
+      ? "Daftar akun berhasil dimuat. Enkripsi session siap."
+      : "Daftar dimuat, tetapi SENDER_SESSION_ENCRYPTION_KEY belum valid.";
+  } catch (error) {
+    byId("globalResult").textContent = `Gagal memuat akun: ${error.message}`;
+  } finally {
+    setBusy(button, false, "");
+  }
+}
+
+byId("loadAccounts").addEventListener("click", loadAccounts);
+
+byId("sendCode").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  setBusy(button, true, "Mengirim...");
+  byId("startResult").textContent = "Meminta kode login dari Telegram...";
+  try {
+    const data = await api("/api/userbot-login-start", {
+      method: "POST",
+      body: JSON.stringify({ phone: byId("phone").value, label: byId("label").value })
+    });
+    loginId = data.loginId;
+    byId("verifyCard").classList.remove("hidden");
+    byId("passwordWrap").classList.add("hidden");
+    byId("startResult").textContent = `${data.message}\nSesi verifikasi berlaku sampai ${formatTime(data.expiresAt)}.`;
+    byId("code").focus();
+  } catch (error) {
+    byId("startResult").textContent = `Gagal mengirim kode: ${error.message}`;
+  } finally {
+    setBusy(button, false, "");
+  }
+});
+
+byId("verify").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  if (!loginId) {
+    byId("verifyResult").textContent = "Mulai ulang dengan tombol Kirim kode Telegram.";
+    return;
+  }
+  setBusy(button, true, "Memverifikasi...");
+  byId("verifyResult").textContent = "Memverifikasi login dan menyimpan session terenkripsi...";
+  try {
+    const data = await api("/api/userbot-login-verify", {
+      method: "POST",
+      body: JSON.stringify({
+        loginId,
+        code: byId("code").value,
+        password: byId("password").value
+      })
+    });
+    if (data.needs2FA) {
+      byId("passwordWrap").classList.remove("hidden");
+      byId("verifyResult").textContent = data.message || "Masukkan password Two-Step Verification.";
+      byId("password").focus();
+      return;
+    }
+    byId("verifyResult").textContent = `${data.message}\nAkun: ${senderName(data.sender || {})}`;
+    loginId = "";
+    byId("code").value = "";
+    byId("password").value = "";
+    byId("phone").value = "";
+    byId("label").value = "";
+    byId("passwordWrap").classList.add("hidden");
+    await loadAccounts();
+  } catch (error) {
+    const needs2FA = Boolean(error.data?.needs2FA);
+    if (needs2FA) byId("passwordWrap").classList.remove("hidden");
+    byId("verifyResult").textContent = `Verifikasi gagal: ${error.message}`;
+  } finally {
+    setBusy(button, false, "");
+  }
+});
 </script>
 </body>
 </html>

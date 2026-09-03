@@ -1,10 +1,11 @@
 import { getPromoStatus } from "../lib/promo.js";
 import { errorInfo } from "../lib/errors.js";
+import { secureEqual } from "../lib/session-crypto.js";
 
 function authorized(req) {
   const expected = String(process.env.WEBHOOK_SETUP_KEY || "").trim();
   const actual = String(req.query?.key || req.headers?.["x-setup-key"] || "");
-  return Boolean(expected) && actual === expected;
+  return secureEqual(expected, actual);
 }
 
 export default async function handler(req, res) {
@@ -25,6 +26,8 @@ export default async function handler(req, res) {
       workerLastSeenAt: status.workerLastSeenAt,
       workerLastResult: status.workerLastResult,
       workerLastDetail: status.workerLastDetail,
+      senderSummary: status.senderSummary,
+      senderRotationMode: s.sender_rotation_mode || "per_target",
       nextRunAt: s.next_run_at || null,
       lastRunAt: s.last_run_at || null,
       lastDelivery: status.lastLog ? {

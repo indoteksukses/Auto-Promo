@@ -1,116 +1,91 @@
+# Telegram Promo User API v3.0 - Multi-Account
 
-## v2.5 - Scheduler otomatis
+Aplikasi Node.js untuk mengelola promosi teks ke grup/channel Telegram yang memang mengizinkan promosi. BotFather bot dipakai sebagai panel kontrol, sedangkan pengiriman dilakukan oleh satu atau beberapa akun Telegram biasa melalui MTProto/User API.
 
-Tidak perlu cron-job.org. Setelah `SUPABASE_REPAIR_v2.5.sql` dijalankan sekali, tombol **Start** otomatis memasang Supabase Cron setiap 1 menit. Tombol **🚀 Kirim Sekarang** dapat dipakai untuk tes kirim langsung.
+## Perubahan utama v3.0
 
-# Telegram Promo User API v2.3
-
-Project standalone untuk mengirim promosi bergantian ke beberapa grup/channel Telegram menggunakan **akun Telegram biasa melalui MTProto/User API**.
-
-Bot dari BotFather hanya dipakai sebagai **panel kontrol** dengan tombol. Pesan promosi tidak dikirim oleh bot panel, tetapi oleh akun Telegram biasa yang login melalui `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, dan `TELEGRAM_USER_SESSION`.
-
-## Fitur
-
-- Menu Telegram berbasis inline button.
-- List Promo: tambah, lihat, edit, aktif/nonaktif, hapus.
-- List Grup/Channel: tambah, edit label, edit target `@username/link`, aktif/nonaktif, hapus.
-- Tambah target menggunakan `@username`, `username`, atau `https://t.me/username`.
-- Tidak perlu menjadikan bot panel sebagai admin/member target.
-- Akun Telegram pengirim harus sudah join target dan memang diizinkan mengirim pesan/promosi.
-- Rotasi promo: Promo 1 -> Promo 2 -> Promo 3 -> kembali Promo 1.
-- Satu interval global untuk seluruh target aktif.
-- Start / Stop dari tombol.
-- Log berhasil/gagal per broadcast di Supabase.
-- SQL upgrade-safe: otomatis migrasi `promo_targets` v1 (`chat_id`) ke format User API baru.
-- Worker lease mencegah dua broadcast berjalan tumpang-tindih.
-- `FLOOD_WAIT` menunda jadwal; `PEER_FLOOD` menghentikan otomatisasi agar akun tidak terus dipaksa mengirim.
-- Error target terakhir ditampilkan pada detail target.
-- Mendukung Telegram 2FA saat membuat session.
-- Cocok dengan Vercel + Supabase.
+- Tambah akun Telegram baru tanpa menyalin session string ke browser atau Vercel.
+- Session setiap akun dienkripsi AES-256-GCM sebelum disimpan di Supabase.
+- Daftar akun dapat dicek, dinamai ulang, diaktifkan/nonaktifkan, dan dihapus.
+- Dua mode rotasi akun:
+  - `per_target`: akun bergantian untuk setiap target dalam satu putaran;
+  - `per_run`: satu akun menangani satu putaran, lalu putaran berikutnya memakai akun selanjutnya.
+- Cursor materi promo dan cursor akun disimpan terpisah.
+- Target menyimpan akun terakhir yang dipakai untuk memudahkan diagnosis.
+- Akun lama dari `TELEGRAM_USER_SESSION` dapat diimpor sekali ke database terenkripsi.
+- Perlindungan rate limit:
+  - `FLOOD_WAIT`: run dihentikan dan jadwal ditunda sesuai waktu tunggu;
+  - `PEER_FLOOD`: akun dinonaktifkan dan otomatisasi dihentikan;
+  - session dicabut/kedaluwarsa: akun terkait dinonaktifkan;
+  - pengiriman yang gagal tidak dicoba ulang memakai akun lain untuk melewati pembatasan Telegram.
 
 ## Arsitektur
 
-1. **BotFather Bot / Bot API**
-   - menerima `/start` dan callback tombol;
-   - hanya dapat dikelola `OWNER_TELEGRAM_ID`;
-   - tidak mengirim promo ke grup target.
+1. **Bot panel** (`TELEGRAM_BOT_TOKEN`)
+   - menerima `/start`, perintah, dan tombol inline;
+   - hanya dapat dikelola oleh `OWNER_TELEGRAM_ID`;
+   - tidak perlu masuk ke grup target.
 
-2. **Telegram User API / MTProto**
-   - login sebagai akun Telegram biasa;
-   - session dibuat melalui `/setup-userbot.html`;
-   - mengirim promo sebagai akun tersebut.
+2. **Akun pengirim Telegram**
+   - login melalui `/setup-userbot.html`;
+   - menggunakan `TELEGRAM_API_ID` dan `TELEGRAM_API_HASH` milik Anda;
+   - setiap akun aktif harus sudah join dan mempunyai izin mengirim di target.
 
 3. **Supabase**
+   - `promo_senders`: akun pengirim dan session terenkripsi;
    - `promo_messages`: materi promosi;
-   - `promo_targets`: target grup/channel;
-   - `promo_settings`: interval, start/stop, cursor rotasi;
-   - `promo_run_logs`: riwayat broadcast;
-   - `promo_ui_states`: state input menu;
-   - `promo_login_sessions`: state login sementara saat membuat session.
+   - `promo_targets`: grup/channel target;
+   - `promo_settings`: interval, status, cursor materi, cursor akun, dan mode rotasi;
+   - `promo_run_logs`: hasil setiap run;
+   - `promo_login_sessions`: state login sementara yang juga terenkripsi;
+   - `promo_scheduler_config`: konfigurasi scheduler internal.
 
-4. **Scheduler**
-   - memanggil `/api/promo-worker` berkala;
-   - database menentukan apakah interval promo sudah jatuh tempo;
-   - scheduler boleh memanggil worker setiap 1 menit meskipun interval promosi diatur 15m/1h/dll.
+4. **Vercel worker dan Supabase Cron**
+   - Supabase Cron memanggil worker setiap menit;
+   - worker hanya mengirim saat `next_run_at` sudah jatuh tempo;
+   - run lease mencegah dua proses pengiriman berjalan bersamaan.
 
-## Contoh rotasi
+## Alur penggunaan
 
-Dengan interval 15 menit dan tiga materi aktif:
+1. Jalankan `SUPABASE_REPAIR_v3.0.sql` di Supabase SQL Editor.
+2. Isi environment variables sesuai `.env.example`, terutama `SENDER_SESSION_ENCRYPTION_KEY`.
+3. Deploy atau redeploy ke Vercel.
+4. Buka `https://DOMAIN/setup-userbot.html`, masukkan `WEBHOOK_SETUP_KEY`, lalu tambahkan akun.
+5. Pastikan setiap akun aktif sudah join ke grup target dan diizinkan mengirim promosi.
+6. Buka bot panel, ketik `/start`, lalu tambahkan materi dan target.
+7. Pilih mode rotasi, interval, lalu tekan Start.
 
-```text
-12:00 -> Promo 1 -> semua target aktif
-12:15 -> Promo 2 -> semua target aktif
-12:30 -> Promo 3 -> semua target aktif
-12:45 -> Promo 1 -> semua target aktif
-```
+Panduan lengkap ada di `INSTALL.md`. Ringkasan upgrade ada di `CARA_MUDAH_v3.0.md`.
 
-## Target grup orang lain
-
-Contoh grup promosi publik `@salvatorrei` dapat dimasukkan sebagai target apabila:
-
-- akun Telegram yang dipakai sebagai sender sudah join grup tersebut;
-- grup memang mengizinkan promosi;
-- akun tidak dibatasi/dibanned;
-- interval yang digunakan tidak melanggar aturan grup atau slow mode Telegram.
-
-Project tidak mencoba melewati pembatasan Telegram. Error seperti `CHAT_WRITE_FORBIDDEN`, `SLOWMODE_WAIT`, `FLOOD_WAIT`, atau `USER_BANNED_IN_CHANNEL` akan dicatat. `FLOOD_WAIT` menunda jadwal berikutnya sesuai waktu tunggu Telegram, sedangkan `PEER_FLOOD` menghentikan Start otomatis sampai owner menyalakannya lagi setelah masalah akun selesai.
-
-## Instalasi
-
-Baca `INSTALL.md` untuk langkah dari nol.
-
-
-## Hotfix v2.3.0 - Vercel ESM / Teleproto
-
-Runtime Telegram sekarang mengimpor `StringSession` langsung dari `teleproto/sessions/index.js`. Jangan menggunakan directory import `teleproto/sessions` pada Vercel/Node ESM. Dependensi `teleproto` dipin ke `1.228.5`, sama dengan project referensi yang telah bekerja. Database v2.3 tidak perlu dimigrasikan ulang untuk hotfix ini.
-
-
-## Endpoint terpisah v2.3
-
-Untuk mencegah kebingungan antara pengecekan akun dan pengiriman:
-
-- `/api/sender-check?key=WEBHOOK_SETUP_KEY` hanya memeriksa akun sender dan **tidak pernah mengirim promo**.
-- `/api/worker-status?key=WEBHOOK_SETUP_KEY` hanya membaca heartbeat/status scheduler dan **tidak pernah mengirim promo**.
-- `/api/promo-worker?key=PROMO_CRON_SECRET` adalah **satu-satunya endpoint pengiriman** dan harus menjadi URL scheduler/cron.
-
-Setelah upgrade jalankan `SUPABASE_REPAIR_v2.3.sql` sekali agar kolom heartbeat worker tersedia.
-
-## v2.5 - Scheduler mode mudah
-
-Untuk pengguna yang tidak ingin mengatur custom HTTP header di Supabase Cron, worker sekarang dapat memakai `WEBHOOK_SETUP_KEY` langsung di URL.
-
-Tes key tanpa mengirim promo:
+## Perintah bot
 
 ```text
-https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA&check=1
+/start atau /promo      Buka Promo Manager
+/promoaccounts          Kelola akun pengirim
+/promostatus            Lihat status lengkap
+/promointerval 15m      Atur interval
+/promoadd <teks>        Tambah materi
+/promolist              Daftar materi
+/promotarget @username  Tambah target
+/promogroups             Daftar target
+/promostart              Mulai otomatisasi
+/promostop               Hentikan otomatisasi
 ```
 
-Jika benar, hasilnya memiliki `"mode":"check"` dan `"auth":true`.
+## Batasan yang disengaja
 
-URL Supabase Cron yang digunakan setiap 1 menit:
+- Proyek ini mengirim promosi teks, bukan media album atau file.
+- Link invite private seperti `t.me/+...` tidak dipakai sebagai target langsung. Gunakan username publik atau ID dialog yang sudah dikenal akun.
+- Sistem tidak mencoba menyamarkan spam, mengganti akun untuk menerobos limit, atau menghindari moderasi grup.
+- Mengaktifkan banyak akun tidak mengubah kewajiban untuk mematuhi aturan Telegram dan aturan setiap grup/channel.
 
-```text
-https://DOMAIN-ANDA/api/promo-worker?key=WEBHOOK_SETUP_KEY_ANDA
+## Validasi lokal
+
+```bash
+npm install
+npm run check
+npm test
 ```
 
-Tidak perlu menambahkan header. `PROMO_CRON_SECRET` tetap didukung untuk pengguna lama, tetapi opsional pada mode mudah.
+Test suite mencakup enkripsi session, rotasi akun, rute aman, migrasi SQL, interval, dan pemetaan error Telegram.
+Hasil pemeriksaan paket ini dirangkum di `VALIDATION.md`.
