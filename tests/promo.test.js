@@ -135,3 +135,34 @@ test("auto-join daily quota helpers parse, clamp, and compute WIB day keys", () 
   // 2026-12-15T16:30:00Z = 2026-12-15 23:30 WIB
   assert.equal(jakartaDateKey(Date.parse("2026-12-15T16:30:00.000Z")), "2026-12-15");
 });
+
+test("one-by-one mode assigns 1 target per sender per run and advances cursor", async () => {
+  const { buildOneByOneAssignments, normalizePromoSendMode, PROMO_SEND_MODES } = await import("../lib/sender-rotation.js");
+  assert.equal(normalizePromoSendMode("satu"), PROMO_SEND_MODES.ONE_BY_ONE);
+  assert.equal(normalizePromoSendMode("one_by_one"), PROMO_SEND_MODES.ONE_BY_ONE);
+  assert.equal(normalizePromoSendMode("batch"), PROMO_SEND_MODES.BATCH);
+
+  const targets = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+  const senders = [{ id: "A" }, { id: "B" }];
+
+  const r1 = buildOneByOneAssignments(targets, senders, 0, 0, "per_target");
+  assert.equal(r1.assignments.length, 2);
+  assert.equal(r1.assignments[0].target.id, 1);
+  assert.equal(r1.assignments[0].sender.id, "A");
+  assert.equal(r1.assignments[1].target.id, 2);
+  assert.equal(r1.assignments[1].sender.id, "B");
+  assert.equal(r1.nextTargetCursor, 2);
+
+  const r2 = buildOneByOneAssignments(targets, senders, r1.nextTargetCursor, 1, "per_target");
+  assert.equal(r2.assignments[0].target.id, 3);
+  assert.equal(r2.assignments[0].sender.id, "B");
+  assert.equal(r2.assignments[1].target.id, 4);
+  assert.equal(r2.assignments[1].sender.id, "A");
+  assert.equal(r2.nextTargetCursor, 4);
+
+  const r3 = buildOneByOneAssignments(targets, senders, 0, 1, "per_run");
+  assert.equal(r3.assignments.length, 1);
+  assert.equal(r3.assignments[0].target.id, 1);
+  assert.equal(r3.assignments[0].sender.id, "B");
+  assert.equal(r3.nextTargetCursor, 1);
+});
