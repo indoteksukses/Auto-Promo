@@ -1,8 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyDelayJitterMs,
+  applyIntervalJitter,
+  formatActiveHours,
   formatPromoInterval,
+  isWithinActiveHours,
+  normalizeJitterPercent,
   normalizePromoSendDelayMs,
+  parseActiveHours,
+  parseJitterPercent,
   parsePromoInterval,
   senderIntervalSeconds,
   senderIsDue,
@@ -64,4 +71,45 @@ test("per-account interval helpers respect custom schedule and fallback to globa
   assert.equal(senderNextWaitSeconds(futureCustomSender, nowMs), 300);
   assert.equal(senderNextWaitSeconds(dueCustomSender, nowMs), 0);
   assert.equal(senderNextWaitSeconds(globalSender, nowMs), 0);
+});
+
+test("active hours parser and WIB window checks work for normal and overnight ranges", () => {
+  assert.deepEqual(parseActiveHours("08:00-22:00"), { startMinute: 480, endMinute: 1320 });
+  assert.deepEqual(parseActiveHours("8-22"), { startMinute: 480, endMinute: 1320 });
+  assert.deepEqual(parseActiveHours("off"), { startMinute: null, endMinute: null });
+  assert.throws(() => parseActiveHours("08:00-08:00"), /tidak boleh sama/i);
+  assert.throws(() => parseActiveHours("25:00-22:00"), /00:00 sampai 23:59/i);
+
+  assert.equal(formatActiveHours(480, 1320), "08:00 - 22:00 WIB");
+  assert.equal(formatActiveHours(null, null), "24 jam (nonaktif)");
+
+  // 2026-12-15T03:00:00Z = 10:00 WIB (inside 08:00-22:00)
+  const tenAmWib = Date.parse("2026-12-15T03:00:00.000Z");
+  // 2026-12-15T16:00:00Z = 23:00 WIB (outside 08:00-22:00, inside 20:00-06:00)
+  const elevenPmWib = Date.parse("2026-12-15T16:00:00.000Z");
+
+  assert.equal(isWithinActiveHours(tenAmWib, 480, 1320), true);
+  assert.equal(isWithinActiveHours(elevenPmWib, 480, 1320), false);
+  assert.equal(isWithinActiveHours(elevenPmWib, 1200, 360), true);
+  assert.equal(isWithinActiveHours(tenAmWib, 1200, 360), false);
+  assert.equal(isWithinActiveHours(elevenPmWib, null, null), true);
+});
+
+test("random jitter helpers parse, clamp, and apply symmetric jitter", () => {
+  assert.equal(parseJitterPercent("off"), 0);
+  assert.equal(parseJitterPercent("15%"), 15);
+  assert.equal(parseJitterPercent("25"), 25);
+  assert.throws(() => parseJitterPercent("60"), /0% sampai 50%/i);
+  assert.equal(normalizeJitterPercent(99), 50);
+  assert.equal(normalizeJitterPercent(-5), 0);
+
+  assert.equal(applyIntervalJitter(1000, 0, () => 1), 1000);
+  assert.equal(applyIntervalJitter(1000, 20, () => 0), 800);
+  assert.equal(applyIntervalJitter(1000, 20, () => 1), 1200);
+  assert.equal(applyIntervalJitter(60, 50, () => 0), 60);
+
+  assert.equal(applyDelayJitterMs(3000, 0, () => 1), 3000);
+  assert.equal(applyDelayJitterMs(3000, 20, () => 0), 2400);
+  assert.equal(applyDelayJitterMs(3000, 20, () => 1), 3600);
+  assert.equal(applyDelayJitterMs(1000, 50, () => 0), 1000);
 });

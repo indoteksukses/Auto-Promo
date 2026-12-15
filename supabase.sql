@@ -15,6 +15,9 @@ create table if not exists public.promo_settings (
   cursor bigint not null default 0,
   sender_cursor bigint not null default 0,
   sender_rotation_mode text not null default 'per_target',
+  active_start_minute integer,
+  active_end_minute integer,
+  jitter_percent integer not null default 0,
   next_run_at timestamptz,
   last_run_at timestamptz,
   run_token uuid,
@@ -32,6 +35,9 @@ alter table public.promo_settings add column if not exists interval_seconds inte
 alter table public.promo_settings add column if not exists cursor bigint not null default 0;
 alter table public.promo_settings add column if not exists sender_cursor bigint not null default 0;
 alter table public.promo_settings add column if not exists sender_rotation_mode text not null default 'per_target';
+alter table public.promo_settings add column if not exists active_start_minute integer;
+alter table public.promo_settings add column if not exists active_end_minute integer;
+alter table public.promo_settings add column if not exists jitter_percent integer not null default 0;
 alter table public.promo_settings add column if not exists next_run_at timestamptz;
 alter table public.promo_settings add column if not exists last_run_at timestamptz;
 alter table public.promo_settings add column if not exists run_token uuid;
