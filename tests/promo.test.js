@@ -6,11 +6,15 @@ import {
   formatActiveHours,
   formatPromoInterval,
   isWithinActiveHours,
+  jakartaDateKey,
+  normalizeAutoJoinDailyLimit,
   normalizeJitterPercent,
   normalizePromoSendDelayMs,
   parseActiveHours,
+  parseAutoJoinDailyLimit,
   parseJitterPercent,
   parsePromoInterval,
+  remainingDailyJoins,
   senderIntervalSeconds,
   senderIsDue,
   senderNextWaitSeconds
@@ -112,4 +116,22 @@ test("random jitter helpers parse, clamp, and apply symmetric jitter", () => {
   assert.equal(applyDelayJitterMs(3000, 20, () => 0), 2400);
   assert.equal(applyDelayJitterMs(3000, 20, () => 1), 3600);
   assert.equal(applyDelayJitterMs(1000, 50, () => 0), 1000);
+});
+
+test("auto-join daily quota helpers parse, clamp, and compute WIB day keys", () => {
+  assert.equal(parseAutoJoinDailyLimit("off"), 0);
+  assert.equal(parseAutoJoinDailyLimit("3"), 3);
+  assert.throws(() => parseAutoJoinDailyLimit("10"), /0 sampai 5/i);
+  assert.equal(normalizeAutoJoinDailyLimit(9), 5);
+  assert.equal(normalizeAutoJoinDailyLimit(-1), 0);
+
+  assert.equal(remainingDailyJoins(3, 0), 3);
+  assert.equal(remainingDailyJoins(3, 2), 1);
+  assert.equal(remainingDailyJoins(3, 3), 0);
+  assert.equal(remainingDailyJoins(0, 0), 0);
+
+  // 2026-12-15T17:30:00Z = 2026-12-16 00:30 WIB
+  assert.equal(jakartaDateKey(Date.parse("2026-12-15T17:30:00.000Z")), "2026-12-16");
+  // 2026-12-15T16:30:00Z = 2026-12-15 23:30 WIB
+  assert.equal(jakartaDateKey(Date.parse("2026-12-15T16:30:00.000Z")), "2026-12-15");
 });
