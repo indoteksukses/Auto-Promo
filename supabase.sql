@@ -93,6 +93,8 @@ create table if not exists public.promo_senders (
   session_encrypted text not null,
   active boolean not null default true,
   status text not null default 'ready',
+  interval_seconds integer,
+  next_run_at timestamptz,
   cooldown_until timestamptz,
   last_used_at timestamptz,
   last_success_at timestamptz,
@@ -109,6 +111,8 @@ alter table public.promo_senders add column if not exists phone_masked text;
 alter table public.promo_senders add column if not exists session_encrypted text;
 alter table public.promo_senders add column if not exists active boolean not null default true;
 alter table public.promo_senders add column if not exists status text not null default 'ready';
+alter table public.promo_senders add column if not exists interval_seconds integer;
+alter table public.promo_senders add column if not exists next_run_at timestamptz;
 alter table public.promo_senders add column if not exists cooldown_until timestamptz;
 alter table public.promo_senders add column if not exists last_used_at timestamptz;
 alter table public.promo_senders add column if not exists last_success_at timestamptz;
@@ -129,6 +133,8 @@ create index if not exists promo_senders_active_created_idx
   on public.promo_senders(active, created_at);
 create index if not exists promo_senders_cooldown_idx
   on public.promo_senders(cooldown_until);
+create index if not exists promo_senders_next_run_idx
+  on public.promo_senders(next_run_at);
 
 -- =========================================================
 -- TARGETS
@@ -318,6 +324,8 @@ as $$
 declare
   v_settings public.promo_settings%rowtype;
   v_token uuid := gen_random_uuid();
+  v_global_due boolean := false;
+  v_sender_due boolean := false;
 begin
   perform pg_advisory_xact_lock(40420260901);
 
@@ -333,13 +341,28 @@ begin
   if not v_settings.enabled then return; end if;
   if v_settings.run_lock_until is not null and v_settings.run_lock_until > now() then return; end if;
   if v_settings.next_run_at is null then v_settings.next_run_at := now(); end if;
-  if v_settings.next_run_at > now() then return; end if;
+
+  v_global_due := v_settings.next_run_at <= now();
+  select exists (
+    select 1
+      from public.promo_senders
+     where active = true
+       and coalesce(status, 'ready') not in ('invalid', 'blocked')
+       and (cooldown_until is null or cooldown_until <= now())
+       and interval_seconds is not null
+       and (next_run_at is null or next_run_at <= now())
+  ) into v_sender_due;
+
+  if not v_global_due and not v_sender_due then return; end if;
 
   update public.promo_settings
      set cursor = coalesce(v_settings.cursor, 0) + 1,
          sender_cursor = coalesce(v_settings.sender_cursor, 0) + 1,
          last_run_at = now(),
-         next_run_at = now() + make_interval(secs => v_settings.interval_seconds),
+         next_run_at = case
+           when v_global_due then now() + make_interval(secs => v_settings.interval_seconds)
+           else v_settings.next_run_at
+         end,
          run_token = v_token,
          run_lock_until = now() + interval '10 minutes',
          schema_version = '3.0.0',

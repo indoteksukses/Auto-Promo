@@ -1,4 +1,5 @@
 import { errorInfo } from "../lib/errors.js";
+import { parsePromoInterval } from "../lib/promo-interval.js";
 import { secureEqual, sessionEncryptionStatus } from "../lib/session-crypto.js";
 import {
   checkPromoSender,
@@ -8,7 +9,8 @@ import {
   importLegacyPromoSender,
   listPromoSenders,
   renamePromoSender,
-  setPromoSenderActive
+  setPromoSenderActive,
+  setPromoSenderInterval
 } from "../lib/senders.js";
 
 function authorized(req) {
@@ -65,6 +67,19 @@ export default async function handler(req, res) {
 
     if (action === "rename") {
       const sender = await renamePromoSender(req.body?.id, req.body?.label);
+      return res.status(200).json({ ok: true, action, sender });
+    }
+
+    if (action === "interval") {
+      const raw = req.body?.interval ?? req.body?.interval_seconds ?? null;
+      const trimmed = raw === null || raw === undefined ? "" : String(raw).trim().toLowerCase();
+      let seconds = null;
+      if (trimmed && !["global", "default", "reset", "null"].includes(trimmed)) {
+        seconds = /^\d+$/.test(trimmed) && req.body?.interval_seconds !== undefined
+          ? Number(trimmed)
+          : parsePromoInterval(trimmed);
+      }
+      const sender = await setPromoSenderInterval(req.body?.id, seconds);
       return res.status(200).json({ ok: true, action, sender });
     }
 
