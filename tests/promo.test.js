@@ -137,35 +137,37 @@ test("auto-join daily quota helpers parse, clamp, and compute WIB day keys", () 
   assert.equal(jakartaDateKey(Date.parse("2026-12-15T16:30:00.000Z")), "2026-12-15");
 });
 
-test("one-by-one mode assigns 1 target per sender per run and advances cursor", async () => {
-  const { buildOneByOneAssignments, normalizePromoSendMode, PROMO_SEND_MODES } = await import("../lib/sender-rotation.js");
+test("chunked send mode supports 1 to 5 targets per run and advances cursor", async () => {
+  const {
+    buildChunkedAssignments,
+    normalizePromoSendMode,
+    parseTargetsPerRun,
+    PROMO_SEND_MODES
+  } = await import("../lib/sender-rotation.js");
   assert.equal(normalizePromoSendMode("satu"), PROMO_SEND_MODES.ONE_BY_ONE);
-  assert.equal(normalizePromoSendMode("one_by_one"), PROMO_SEND_MODES.ONE_BY_ONE);
+  assert.equal(normalizePromoSendMode("3"), PROMO_SEND_MODES.ONE_BY_ONE);
   assert.equal(normalizePromoSendMode("batch"), PROMO_SEND_MODES.BATCH);
+  assert.equal(parseTargetsPerRun("semua"), 0);
+  assert.equal(parseTargetsPerRun("satu"), 1);
+  assert.equal(parseTargetsPerRun("3"), 3);
+  assert.equal(parseTargetsPerRun("5"), 5);
+  assert.throws(() => parseTargetsPerRun("6"), /1, 2, 3, 4, 5/i);
 
-  const targets = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+  const targets = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }];
   const senders = [{ id: "A" }, { id: "B" }];
 
-  const r1 = buildOneByOneAssignments(targets, senders, 0, 0, "per_target");
-  assert.equal(r1.assignments.length, 2);
-  assert.equal(r1.assignments[0].target.id, 1);
-  assert.equal(r1.assignments[0].sender.id, "A");
-  assert.equal(r1.assignments[1].target.id, 2);
-  assert.equal(r1.assignments[1].sender.id, "B");
-  assert.equal(r1.nextTargetCursor, 2);
+  const r1 = buildChunkedAssignments(targets, senders, 0, 0, "per_target", 3);
+  assert.equal(r1.assignments.length, 3);
+  assert.deepEqual(r1.assignments.map(a => [a.target.id, a.sender.id]), [[1, "A"], [2, "B"], [3, "A"]]);
+  assert.equal(r1.nextTargetCursor, 3);
 
-  const r2 = buildOneByOneAssignments(targets, senders, r1.nextTargetCursor, 1, "per_target");
-  assert.equal(r2.assignments[0].target.id, 3);
-  assert.equal(r2.assignments[0].sender.id, "B");
-  assert.equal(r2.assignments[1].target.id, 4);
-  assert.equal(r2.assignments[1].sender.id, "A");
-  assert.equal(r2.nextTargetCursor, 4);
+  const r2 = buildChunkedAssignments(targets, senders, r1.nextTargetCursor, 1, "per_target", 3);
+  assert.deepEqual(r2.assignments.map(a => [a.target.id, a.sender.id]), [[4, "B"], [5, "A"], [6, "B"]]);
+  assert.equal(r2.nextTargetCursor, 6);
 
-  const r3 = buildOneByOneAssignments(targets, senders, 0, 1, "per_run");
-  assert.equal(r3.assignments.length, 1);
-  assert.equal(r3.assignments[0].target.id, 1);
-  assert.equal(r3.assignments[0].sender.id, "B");
-  assert.equal(r3.nextTargetCursor, 1);
+  const r3 = buildChunkedAssignments(targets, senders, 0, 1, "per_run", 2);
+  assert.deepEqual(r3.assignments.map(a => [a.target.id, a.sender.id]), [[1, "B"], [2, "B"]]);
+  assert.equal(r3.nextTargetCursor, 2);
 });
 
 test("findDuplicatePromoTarget detects duplicates by peer_id, target_ref, or username", () => {

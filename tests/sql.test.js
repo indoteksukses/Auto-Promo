@@ -22,7 +22,7 @@ test("supabase schema upgrades v1 targets in place and includes a run lease", ()
 });
 
 test("settings include independent material and sender rotation cursors", () => {
-  for (const column of ["enabled", "interval_seconds", "cursor", "sender_cursor", "sender_rotation_mode", "send_mode", "target_cursor", "active_start_minute", "active_end_minute", "jitter_percent", "auto_join_daily_limit", "next_run_at", "last_run_at", "run_token", "run_lock_until", "worker_last_seen_at", "worker_last_result", "worker_last_detail", "schema_version", "created_at", "updated_at"]) {
+  for (const column of ["enabled", "interval_seconds", "cursor", "sender_cursor", "sender_rotation_mode", "send_mode", "targets_per_run", "target_cursor", "active_start_minute", "active_end_minute", "jitter_percent", "auto_join_daily_limit", "next_run_at", "last_run_at", "run_token", "run_lock_until", "worker_last_seen_at", "worker_last_result", "worker_last_detail", "schema_version", "created_at", "updated_at"]) {
     assert.match(sql, new RegExp(`promo_settings add column if not exists ${column}`, "i"));
   }
   assert.match(sql, /schema_version = '3\.0\.0'/i);
@@ -57,7 +57,7 @@ test("supabase schema installs internal cron scheduler and pg_net worker trigger
 });
 
 test("v3 repair file contains the same multi-account migration", () => {
-  for (const marker of ["promo_senders", "promo_sender_joins", "session_encrypted", "sender_cursor", "run_sender_rotation_mode", "send_mode", "target_cursor", "active_start_minute", "jitter_percent", "auto_join_daily_limit", "schema_version = '3.0.0'"]) {
+  for (const marker of ["promo_senders", "promo_sender_joins", "session_encrypted", "sender_cursor", "run_sender_rotation_mode", "send_mode", "targets_per_run", "target_cursor", "active_start_minute", "jitter_percent", "auto_join_daily_limit", "schema_version = '3.0.0'"]) {
     assert.match(repair, new RegExp(marker.replaceAll(".", "\\."), "i"));
   }
 });
