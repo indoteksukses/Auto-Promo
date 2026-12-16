@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyDelayJitterMs,
   applyIntervalJitter,
+  findDuplicatePromoTarget,
   formatActiveHours,
   formatPromoInterval,
   isWithinActiveHours,
@@ -165,4 +166,17 @@ test("one-by-one mode assigns 1 target per sender per run and advances cursor", 
   assert.equal(r3.assignments[0].target.id, 1);
   assert.equal(r3.assignments[0].sender.id, "B");
   assert.equal(r3.nextTargetCursor, 1);
+});
+
+test("findDuplicatePromoTarget detects duplicates by peer_id, target_ref, or username", () => {
+  const existing = [
+    { id: 10, target_ref: "@promogrup", peer_id: "100123456", username: "promogrup", title: "Promo Grup" },
+    { id: 11, target_ref: "-100999888", peer_id: "999888", username: null, title: "Private Grup" }
+  ];
+
+  assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@PromoGrup", peer_id: "999999", username: "promogrup" })?.id, 10);
+  assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@newname", peer_id: "100123456", username: "newname" })?.id, 10);
+  assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@other", peer_id: "999888", username: "other" })?.id, 11);
+  assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@promogrup", peer_id: "100123456", username: "promogrup" }, 10), null);
+  assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@grupbaru", peer_id: "777777", username: "grupbaru" }), null);
 });
