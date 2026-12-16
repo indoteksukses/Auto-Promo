@@ -3,16 +3,19 @@ import assert from "node:assert/strict";
 import {
   applyDelayJitterMs,
   applyIntervalJitter,
+  canSenderAutoJoinNow,
   findDuplicatePromoTarget,
   formatActiveHours,
   formatPromoInterval,
   isWithinActiveHours,
   jakartaDateKey,
   normalizeAutoJoinDailyLimit,
+  normalizeAutoJoinIntervalSeconds,
   normalizeJitterPercent,
   normalizePromoSendDelayMs,
   parseActiveHours,
   parseAutoJoinDailyLimit,
+  parseAutoJoinInterval,
   parseJitterPercent,
   parsePromoInterval,
   remainingDailyJoins,
@@ -181,4 +184,20 @@ test("findDuplicatePromoTarget detects duplicates by peer_id, target_ref, or use
   assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@other", peer_id: "999888", username: "other" })?.id, 11);
   assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@promogrup", peer_id: "100123456", username: "promogrup" }, 10), null);
   assert.equal(findDuplicatePromoTarget(existing, { target_ref: "@grupbaru", peer_id: "777777", username: "grupbaru" }), null);
+});
+
+test("auto-join interval scheduler parses bounds and checks elapsed time", () => {
+  assert.equal(parseAutoJoinInterval("off"), 0);
+  assert.equal(parseAutoJoinInterval("1h"), 3600);
+  assert.equal(parseAutoJoinInterval("2h"), 7200);
+  assert.equal(parseAutoJoinInterval("30m"), 1800);
+  assert.throws(() => parseAutoJoinInterval("10m"), /30 menit/i);
+  assert.equal(normalizeAutoJoinIntervalSeconds(0), 0);
+  assert.equal(normalizeAutoJoinIntervalSeconds(7200), 7200);
+
+  const nowMs = Date.parse("2026-12-16T10:00:00.000Z");
+  assert.equal(canSenderAutoJoinNow(null, 3600, nowMs), true);
+  assert.equal(canSenderAutoJoinNow("2026-12-16T09:30:00.000Z", 3600, nowMs), false);
+  assert.equal(canSenderAutoJoinNow("2026-12-16T08:59:00.000Z", 3600, nowMs), true);
+  assert.equal(canSenderAutoJoinNow("2026-12-16T08:00:00.000Z", 0, nowMs), false);
 });
