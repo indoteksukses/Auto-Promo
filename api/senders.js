@@ -1,5 +1,6 @@
 import { errorInfo } from "../lib/errors.js";
 import { parsePromoInterval } from "../lib/promo-interval.js";
+import { parseTargetsPerRun } from "../lib/sender-rotation.js";
 import { secureEqual, sessionEncryptionStatus } from "../lib/session-crypto.js";
 import {
   checkPromoSender,
@@ -10,7 +11,8 @@ import {
   listPromoSenders,
   renamePromoSender,
   setPromoSenderActive,
-  setPromoSenderInterval
+  setPromoSenderInterval,
+  setPromoSenderTargetsPerRun
 } from "../lib/senders.js";
 
 function authorized(req) {
@@ -80,6 +82,16 @@ export default async function handler(req, res) {
           : parsePromoInterval(trimmed);
       }
       const sender = await setPromoSenderInterval(req.body?.id, seconds);
+      return res.status(200).json({ ok: true, action, sender });
+    }
+
+    if (action === "mode") {
+      const raw = req.body?.mode ?? req.body?.targets_per_run ?? null;
+      const trimmed = raw === null || raw === undefined ? "" : String(raw).trim().toLowerCase();
+      const count = (!trimmed || ["global", "default", "reset", "null"].includes(trimmed))
+        ? null
+        : parseTargetsPerRun(trimmed);
+      const sender = await setPromoSenderTargetsPerRun(req.body?.id, count);
       return res.status(200).json({ ok: true, action, sender });
     }
 

@@ -39,6 +39,8 @@ test("schema stores multiple encrypted Telegram accounts with private permission
   assert.match(sql, /revoke all on table public\.promo_senders from anon, authenticated/i);
   assert.match(sql, /promo_login_sessions add column if not exists label text/i);
   assert.match(sql, /promo_senders add column if not exists interval_seconds integer/i);
+  assert.match(sql, /promo_senders add column if not exists targets_per_run integer/i);
+  assert.match(sql, /promo_senders add column if not exists target_cursor bigint/i);
   assert.match(sql, /promo_senders add column if not exists next_run_at timestamptz/i);
   assert.match(sql, /promo_targets add column if not exists last_sender_id bigint/i);
   assert.doesNotMatch(sql, /session_encrypted\s+text\s+default/i);

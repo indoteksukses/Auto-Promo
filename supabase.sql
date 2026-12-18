@@ -110,6 +110,8 @@ create table if not exists public.promo_senders (
   active boolean not null default true,
   status text not null default 'ready',
   interval_seconds integer,
+  targets_per_run integer,
+  target_cursor bigint not null default 0,
   next_run_at timestamptz,
   cooldown_until timestamptz,
   last_used_at timestamptz,
@@ -128,6 +130,8 @@ alter table public.promo_senders add column if not exists session_encrypted text
 alter table public.promo_senders add column if not exists active boolean not null default true;
 alter table public.promo_senders add column if not exists status text not null default 'ready';
 alter table public.promo_senders add column if not exists interval_seconds integer;
+alter table public.promo_senders add column if not exists targets_per_run integer;
+alter table public.promo_senders add column if not exists target_cursor bigint not null default 0;
 alter table public.promo_senders add column if not exists next_run_at timestamptz;
 alter table public.promo_senders add column if not exists cooldown_until timestamptz;
 alter table public.promo_senders add column if not exists last_used_at timestamptz;

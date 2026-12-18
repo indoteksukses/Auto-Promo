@@ -19,6 +19,7 @@ import {
   parseJitterPercent,
   parsePromoInterval,
   remainingDailyJoins,
+  resolvePromoSendDelayMs,
   senderIntervalSeconds,
   senderIsDue,
   senderNextWaitSeconds
@@ -200,4 +201,38 @@ test("auto-join interval scheduler parses bounds and checks elapsed time", () =>
   assert.equal(canSenderAutoJoinNow("2026-12-16T09:30:00.000Z", 3600, nowMs), false);
   assert.equal(canSenderAutoJoinNow("2026-12-16T08:59:00.000Z", 3600, nowMs), true);
   assert.equal(canSenderAutoJoinNow("2026-12-16T08:00:00.000Z", 0, nowMs), false);
+});
+
+test("resolvePromoSendDelayMs enforces 10s minimum delay for chunked 1-5 modes", () => {
+  assert.equal(resolvePromoSendDelayMs({ defaultDelayMs: 3000, isChunked: false, jitterPercent: 0 }), 3000);
+  assert.equal(resolvePromoSendDelayMs({ defaultDelayMs: 3000, isChunked: true, jitterPercent: 0 }), 10000);
+  assert.equal(resolvePromoSendDelayMs({ defaultDelayMs: 12000, isChunked: true, jitterPercent: 0 }), 12000);
+  assert.equal(resolvePromoSendDelayMs({ defaultDelayMs: 3000, isChunked: true, jitterPercent: 10, rng: () => 0 }), 9000);
+  assert.equal(resolvePromoSendDelayMs({ defaultDelayMs: 3000, isChunked: true, jitterPercent: 10, rng: () => 1 }), 11000);
+});
+
+test("buildPerSenderAwareAssignments supports per-account send modes and cursors", async () => {
+  const { buildPerSenderAwareAssignments, senderEffectiveTargetsPerRun } = await import("../lib/sender-rotation.js");
+  const targets = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
+  const senderA = { id: 10, targets_per_run: 2, target_cursor: 0 };
+  const senderB = { id: 20, targets_per_run: null, target_cursor: 0 };
+
+  assert.equal(senderEffectiveTargetsPerRun(senderA, 0), 2);
+  assert.equal(senderEffectiveTargetsPerRun(senderB, 3), 3);
+
+  const plan = buildPerSenderAwareAssignments(targets, [senderA, senderB], {
+    globalTargetsPerRun: 1,
+    globalTargetCursor: 1,
+    senderCursor: 0,
+    rotationMode: "per_target"
+  });
+
+  // Sender A gets 2 targets (id 1, 2) with cursor advancing to 2; Sender B falls back to global (1 target: id 2) with global cursor advancing to 2
+  assert.deepEqual(plan.assignments.map(a => [a.sender.id, a.target.id, a.targetsPerRun]), [
+    [10, 1, 2],
+    [20, 2, 1],
+    [10, 2, 2]
+  ]);
+  assert.equal(plan.nextGlobalTargetCursor, 2);
+  assert.deepEqual(plan.senderCursorUpdates, [{ id: 10, target_cursor: 2 }]);
 });
